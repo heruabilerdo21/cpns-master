@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#161618" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CPNS Master" />
+  <title>CPNS Master 2026 — Belajar & Tryout CAT Offline</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="src/css/styles.css" />
+</head>
+<body>
+  <!-- Animated Ambient Aurora & Particles Background (100% Offline Pure CSS) -->
+  <div class="bg-canvas" aria-hidden="true">
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+    <div class="bg-orb orb-3"></div>
+    <div class="bg-orb orb-4"></div>
+    <div class="bg-grid"></div>
+    <div class="bg-particles">
+      <span style="--x:12%;--y:20%;--s:3px;--d:9s;--dl:0s"></span>
+      <span style="--x:28%;--y:72%;--s:4px;--d:12s;--dl:-3s"></span>
+      <span style="--x:45%;--y:35%;--s:2.5px;--d:11s;--dl:-5s"></span>
+      <span style="--x:64%;--y:82%;--s:3.5px;--d:13s;--dl:-2s"></span>
+      <span style="--x:78%;--y:26%;--s:3px;--d:10s;--dl:-6s"></span>
+      <span style="--x:88%;--y:60%;--s:4px;--d:14s;--dl:-4s"></span>
+      <span style="--x:18%;--y:52%;--s:2.5px;--d:15s;--dl:-7s"></span>
+      <span style="--x:54%;--y:14%;--s:3px;--d:11s;--dl:-1s"></span>
+      <span style="--x:36%;--y:88%;--s:3px;--d:12s;--dl:-8s"></span>
+      <span style="--x:72%;--y:48%;--s:2.5px;--d:13s;--dl:-5s"></span>
+    </div>
+  </div>
+
+  <div id="splash-screen" class="splash-screen" role="status" aria-label="Memuat CPNS Master 2026">
+    <div class="splash-card">
+      <div class="splash-glow"></div>
+      <div class="splash-mascot">
+        <img src="icons/icon-192.png" alt="CPNS Master 2026" class="splash-app-icon" width="124" height="124" />
+      </div>
+      <div class="splash-badge">✨ SKD CAT • Kepmen 674/2026</div>
+      <h1 class="splash-title">CPNS Master <span class="hl-pill hl-peach">2026</span></h1>
+      <p class="splash-sub">Belajar, Tryout CAT & Mini Games Offline</p>
+      <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+      <div class="splash-creator">by <strong>Heru Abilerdo</strong> • @heruabilerd</div>
+      <div class="splash-tap-hint">Ketuk layar untuk lewati</div>
+    </div>
+  </div>
+
+  <div id="app" class="app-shell"></div>
+
+  <!-- Data & Modules (classic script tags so file:// offline double-click works 100% with zero CORS errors) -->
+  <script src="src/data/twk.js"></script>
+  <script src="src/data/tiu.js"></script>
+  <script src="src/data/tkp.js"></script>
+  <script src="src/data/fasttips.js"></script>
+  <script src="src/data/materials.js"></script>
+  <script src="src/js/storage.js"></script>
+  <script src="src/js/visuals.js"></script>
+  <script src="src/js/fx.js"></script>
+  <script src="src/js/scratchpad.js"></script>
+  <script src="src/js/minigames.js"></script>
+  <script src="src/js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
