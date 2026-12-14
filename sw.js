@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cpns-master-2026-auto';
+const CACHE_NAME = 'cpns-master-2026-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -12,11 +12,18 @@ const ASSETS = [
   './src/data/twk.js',
   './src/data/tiu.js',
   './src/data/tkp.js',
+  './src/data/questions_extra.js',
+  './src/data/questions_extra2.js',
+  './src/data/questions_tiered.js',
   './src/data/fasttips.js',
   './src/data/materials.js',
   './src/js/storage.js',
+  './src/js/cloud.js',
   './src/js/visuals.js',
+  './src/js/avatar.js',
+  './src/js/rpg_extras.js',
   './src/js/fx.js',
+  './src/js/ytplayer.js',
   './src/js/scratchpad.js',
   './src/js/minigames.js',
   './src/js/app.js'

@@ -1,104 +1,107 @@
 window.CPNS = window.CPNS || {};
 
 (function () {
-  // Cute expressive face badge for 7-day capsules & monthly activity calendar
+  // Bold-Ink Cel-Shaded Cartoon Face Badge for 7-day capsules & monthly activity calendar
   function faceBadge(mood, size = 30) {
     const palettes = {
-      pink: { bg: '#f472b6', dark: '#831843', type: 'happy' },
-      blue: { bg: '#38bdf8', dark: '#0c4a6e', type: 'calm' },
-      green: { bg: '#22c55e', dark: '#14532d', type: 'proud' },
-      orange: { bg: '#fb923c', dark: '#7c2d12', type: 'focus' },
-      purple: { bg: '#a78bfa', dark: '#3b0764', type: 'happy' },
-      empty: { bg: '#e5e7eb', dark: '#9ca3af', type: 'empty' }
+      pink: { bg: '#f472b6', dark: '#db2777', type: 'happy' },
+      blue: { bg: '#38bdf8', dark: '#0284c7', type: 'calm' },
+      green: { bg: '#4ade80', dark: '#16a34a', type: 'proud' },
+      orange: { bg: '#fb923c', dark: '#ea580c', type: 'focus' },
+      purple: { bg: '#c084fc', dark: '#9333ea', type: 'happy' },
+      empty: { bg: '#2c2c35', dark: '#1f1f27', type: 'empty' }
     };
     const p = palettes[mood] || palettes.empty;
 
     if (p.type === 'empty') {
       return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" aria-hidden="true">
-        <circle cx="18" cy="18" r="16" fill="#eceef2"/>
-        <line x1="13" y1="18" x2="23" y2="18" stroke="#c5cad3" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="18" cy="18" r="15" fill="#e5e7eb" stroke="#141418" stroke-width="2.2"/>
+        <line x1="12.5" y1="18.5" x2="23.5" y2="18.5" stroke="#71717a" stroke-width="2.4" stroke-linecap="round"/>
       </svg>`;
     }
 
-    let mouth = `<path d="M12.5 21 Q18 26.5 23.5 21" fill="none" stroke="${p.dark}" stroke-width="2.4" stroke-linecap="round"/>`;
+    let mouth = `<path d="M12.5 23.5 Q18 28.5 23.5 23.5" fill="none" stroke="#141418" stroke-width="2.4" stroke-linecap="round"/>`;
     if (p.type === 'calm') {
-      mouth = `<path d="M13.5 22 Q18 24.5 22.5 22" fill="none" stroke="${p.dark}" stroke-width="2.2" stroke-linecap="round"/>`;
+      mouth = `<path d="M14 24.5 Q18 26.8 22 24.5" fill="none" stroke="#141418" stroke-width="2.2" stroke-linecap="round"/>`;
     } else if (p.type === 'proud') {
-      mouth = `<path d="M11.5 20.5 Q18 27.5 24.5 20.5 Z" fill="${p.dark}"/>`;
+      mouth = `<path d="M12 22.8 Q18 29.8 24 22.8 Z" fill="#dc2626" stroke="#141418" stroke-width="2" stroke-linejoin="round"/>`;
     } else if (p.type === 'focus') {
-      mouth = `<circle cx="18" cy="23" r="2.2" fill="${p.dark}"/>`;
+      mouth = `<ellipse cx="18" cy="25" rx="2.4" ry="3" fill="#dc2626" stroke="#141418" stroke-width="1.8"/>`;
     }
 
     return `<svg width="${size}" height="${size}" viewBox="0 0 36 36" aria-hidden="true">
-      <circle cx="18" cy="18" r="16.5" fill="${p.bg}"/>
-      <ellipse cx="12.5" cy="15" rx="2.6" ry="3.2" fill="#ffffff"/>
-      <circle cx="13.2" cy="15.3" r="1.4" fill="#18181b"/>
-      <ellipse cx="23.5" cy="15" rx="2.6" ry="3.2" fill="#ffffff"/>
-      <circle cx="24.2" cy="15.3" r="1.4" fill="#18181b"/>
+      <circle cx="18" cy="18" r="15.2" fill="${p.bg}" stroke="#141418" stroke-width="2.3"/>
+      <path d="M25 6 A15.2 15.2 0 0 1 25 30 A13 13 0 0 0 25 6 Z" fill="${p.dark}" opacity="0.45"/>
+      <ellipse cx="13" cy="15.5" rx="4.4" ry="5.5" fill="#ffffff" stroke="#141418" stroke-width="2"/>
+      <circle cx="13.8" cy="15.8" r="1.9" fill="#141418"/>
+      <ellipse cx="23" cy="15.5" rx="4.4" ry="5.5" fill="#ffffff" stroke="#141418" stroke-width="2"/>
+      <circle cx="23.8" cy="15.8" r="1.9" fill="#141418"/>
       ${mouth}
     </svg>`;
   }
 
-  // Purple heart/cloud mascot for Tryout Bento Card (inspired by left reference card)
+  // Bold-Ink Cel-Shaded Cartoon Purple Mascot for Tryout Bento Card
   function purpleMascotSVG() {
-    return `<svg viewBox="0 0 180 128" class="bento-mascot" aria-hidden="true">
-      <defs>
-        <linearGradient id="pmGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#f3e8ff" stop-opacity="0.95"/>
-          <stop offset="55%" stop-color="#c084fc" stop-opacity="0.95"/>
-          <stop offset="100%" stop-color="#9333ea" stop-opacity="0.7"/>
-        </linearGradient>
-      </defs>
+    return `<svg viewBox="0 0 180 132" class="bento-mascot" aria-hidden="true">
       <g class="mascot-body-breathe">
-        <path d="M18,128 L18,62 C18,28 45,14 68,14 C82,14 90,26 90,34 C90,26 98,14 112,14 C135,14 162,28 162,62 L162,128 Z" fill="url(#pmGrad)"/>
-        <ellipse cx="48" cy="84" rx="10" ry="5.5" fill="#f472b6" opacity="0.45"/>
-        <ellipse cx="132" cy="84" rx="10" ry="5.5" fill="#f472b6" opacity="0.45"/>
+        <!-- Chunky spiky cartoon ears/tufts -->
+        <polygon points="36,52 18,16 62,32" fill="#9333ea" stroke="#141418" stroke-width="4" stroke-linejoin="round"/>
+        <polygon points="144,52 162,16 118,32" fill="#9333ea" stroke="#141418" stroke-width="4" stroke-linejoin="round"/>
+        <!-- Main bold-ink cel-shaded toon dome -->
+        <path d="M22,132 L22,68 C22,32 52,18 90,18 C128,18 158,32 158,68 L158,132 Z" fill="#c084fc" stroke="#141418" stroke-width="4.2" stroke-linejoin="round"/>
+        <!-- Cel-shade right shadow -->
+        <path d="M126,24 C146,34 156,48 156,68 L156,130 L132,130 C138,94 138,54 126,24 Z" fill="#9333ea" opacity="0.55"/>
+        <!-- Spiky dark ink hair tuft on top (homage to reference style!) -->
+        <path d="M62,28 L76,8 L92,22 L110,6 L118,26 L132,18 L122,36 Q92,30 62,28 Z" fill="#141418"/>
+        <!-- Cute blush -->
+        <ellipse cx="44" cy="88" rx="9" ry="4.5" fill="#f472b6" opacity="0.65"/>
+        <ellipse cx="136" cy="88" rx="9" ry="4.5" fill="#f472b6" opacity="0.65"/>
+        <!-- Huge iconic reference white oval cartoon eyes -->
         <g class="mascot-eyes">
-          <ellipse cx="72" cy="68" rx="14" ry="17" fill="#ffffff"/>
+          <ellipse cx="70" cy="70" rx="17" ry="21" fill="#ffffff" stroke="#141418" stroke-width="3.6"/>
           <g class="mascot-pupils">
-            <circle cx="75" cy="70" r="7.5" fill="#161618"/>
-            <circle cx="77.5" cy="67.2" r="2.3" fill="#ffffff"/>
+            <ellipse cx="73" cy="71" rx="6.2" ry="8" fill="#141418"/>
+            <circle cx="75.5" cy="67" r="2.3" fill="#ffffff"/>
           </g>
-          <ellipse cx="108" cy="68" rx="14" ry="17" fill="#ffffff"/>
+          <ellipse cx="110" cy="70" rx="17" ry="21" fill="#ffffff" stroke="#141418" stroke-width="3.6"/>
           <g class="mascot-pupils">
-            <circle cx="111" cy="70" r="7.5" fill="#161618"/>
-            <circle cx="113.5" cy="67.2" r="2.3" fill="#ffffff"/>
+            <ellipse cx="113" cy="71" rx="6.2" ry="8" fill="#141418"/>
+            <circle cx="115.5" cy="67" r="2.3" fill="#ffffff"/>
           </g>
         </g>
+        <!-- Crisp cartoon happy mouth -->
+        <path d="M77,98 Q90,113 103,98 Z" fill="#dc2626" stroke="#141418" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M84,104 Q90,109 96,104" fill="#fb7185"/>
       </g>
     </svg>`;
   }
 
-  // Pink cloud mascot for Insight summary banner (inspired by right reference card)
+  // Bold-Ink Cel-Shaded Cartoon Pink Cloud Mascot for Insight summary banner
   function pinkCloudMascotSVG() {
-    return `<svg viewBox="0 0 150 115" class="cloud-mascot" aria-hidden="true">
-      <defs>
-        <linearGradient id="pkCloud" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#fff1f2" stop-opacity="0.95"/>
-          <stop offset="100%" stop-color="#f472b6" stop-opacity="0.85"/>
-        </linearGradient>
-      </defs>
+    return `<svg viewBox="0 0 156 118" class="cloud-mascot" aria-hidden="true">
       <g class="mascot-body-breathe">
-        <path d="M18,115 C6,102 10,75 28,68 C26,42 52,22 78,28 C94,10 128,16 136,44 C150,52 152,85 138,115 Z" fill="url(#pkCloud)"/>
-        <ellipse cx="52" cy="83" rx="8.5" ry="4.5" fill="#ec4899" opacity="0.38"/>
-        <ellipse cx="117" cy="83" rx="8.5" ry="4.5" fill="#ec4899" opacity="0.38"/>
+        <path d="M18,116 C6,100 10,72 28,66 C26,38 54,20 80,26 C96,10 130,16 138,44 C152,52 154,84 140,116 Z" fill="#f9a8d4" stroke="#141418" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M118,22 C132,30 144,50 138,114 L120,114 C128,80 128,46 118,22 Z" fill="#ec4899" opacity="0.45"/>
+        <ellipse cx="48" cy="86" rx="8.5" ry="4.2" fill="#f43f5e" opacity="0.52"/>
+        <ellipse cx="118" cy="86" rx="8.5" ry="4.2" fill="#f43f5e" opacity="0.52"/>
         <g class="mascot-eyes">
-          <ellipse cx="70" cy="68" rx="11.5" ry="14" fill="#ffffff"/>
+          <ellipse cx="68" cy="68" rx="14" ry="17.5" fill="#ffffff" stroke="#141418" stroke-width="3.4"/>
           <g class="mascot-pupils">
-            <circle cx="72.5" cy="69" r="6" fill="#161618"/>
-            <circle cx="74.5" cy="66.8" r="1.9" fill="#ffffff"/>
+            <ellipse cx="70.5" cy="69" rx="5.2" ry="6.8" fill="#141418"/>
+            <circle cx="72.5" cy="65.8" r="2" fill="#ffffff"/>
           </g>
-          <ellipse cx="99" cy="68" rx="11.5" ry="14" fill="#ffffff"/>
+          <ellipse cx="100" cy="68" rx="14" ry="17.5" fill="#ffffff" stroke="#141418" stroke-width="3.4"/>
           <g class="mascot-pupils">
-            <circle cx="101.5" cy="69" r="6" fill="#161618"/>
-            <circle cx="103.5" cy="66.8" r="1.9" fill="#ffffff"/>
+            <ellipse cx="102.5" cy="69" rx="5.2" ry="6.8" fill="#141418"/>
+            <circle cx="104.5" cy="65.8" r="2" fill="#ffffff"/>
           </g>
         </g>
+        <path d="M76,92 Q84,101 92,92" fill="none" stroke="#141418" stroke-width="3.2" stroke-linecap="round"/>
       </g>
     </svg>`;
   }
 
-  // Warm orange radial dial + mascot arch (inspired by center reference screen!)
+  // Bold-Ink Cel-Shaded Orange Radial Dial + Toon Mascot Arch for Tryout Screen
   function orangeDialMascotSVG(progressPct, badgeLabel) {
     const pct = Math.max(0, Math.min(100, progressPct || 0));
     const ticks = [];
@@ -116,7 +119,6 @@ window.CPNS = window.CPNS || {};
       ticks.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${active ? '#fb923c' : 'rgba(255,255,255,0.28)'}" stroke-width="${i % 4 === 0 ? 2.2 : 1.3}" stroke-linecap="round"/>`);
     }
 
-    // Arc knob position
     const knobDeg = -180 + (pct / 100) * 180;
     const knobRad = (knobDeg * Math.PI) / 180;
     const kx = 160 + 148 * Math.cos(knobRad);
@@ -125,42 +127,41 @@ window.CPNS = window.CPNS || {};
     const arcLen = Math.PI * arcRadius;
     const dashOffset = arcLen * (1 - pct / 100);
 
-    return `<svg viewBox="0 0 320 205" class="dial-mascot-svg" aria-hidden="true">
-      <defs>
-        <radialGradient id="orangeGlow" cx="50%" cy="62%" r="58%">
-          <stop offset="0%" stop-color="#f97316"/>
-          <stop offset="68%" stop-color="#fb923c"/>
-          <stop offset="100%" stop-color="#ffedd5"/>
-        </radialGradient>
-      </defs>
-      <!-- Active outer progress arc -->
+    return `<svg viewBox="0 0 320 208" class="dial-mascot-svg" aria-hidden="true">
       <path d="M 12 165 A 148 148 0 0 1 308 165" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="14" stroke-linecap="round"/>
       <path d="M 12 165 A 148 148 0 0 1 308 165" fill="none" stroke="#fb923c" stroke-width="14" stroke-linecap="round" stroke-dasharray="${arcLen.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"/>
       <circle class="dial-knob-pulse" cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="10" fill="rgba(255,255,255,0.28)"/>
-      <circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="6" fill="#ffffff"/>
+      <circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="6" fill="#ffffff" stroke="#141418" stroke-width="2"/>
       ${ticks.join('')}
-      <!-- Mascot Dome -->
+      <!-- Bold-Ink Cel-Shaded Toon Mascot Dome -->
       <g class="mascot-body-breathe">
-        <path d="M40,205 L40,148 C40,78 92,44 160,44 C228,44 280,78 280,148 L280,205 Z" fill="url(#orangeGlow)"/>
-        <ellipse cx="98" cy="148" rx="14" ry="7.5" fill="#ea580c" opacity="0.34"/>
-        <ellipse cx="222" cy="148" rx="14" ry="7.5" fill="#ea580c" opacity="0.34"/>
-        <!-- Eyes -->
+        <path d="M44,206 L44,148 C44,82 94,48 160,48 C226,48 276,82 276,148 L276,206 Z" fill="#fb923c" stroke="#141418" stroke-width="4.6" stroke-linejoin="round"/>
+        <!-- 2-tone cel shadow -->
+        <path d="M210,58 C252,72 274,104 274,148 L274,204 L236,204 C244,152 240,94 210,58 Z" fill="#ea580c" opacity="0.65"/>
+        <!-- Iconic spiky dark cartoon hair tuft -->
+        <path d="M112,58 L132,32 L156,48 L182,30 L196,52 L214,42 L202,64 Q160,55 112,58 Z" fill="#141418"/>
+        <ellipse cx="94" cy="154" rx="14" ry="7" fill="#dc2626" opacity="0.35"/>
+        <ellipse cx="226" cy="154" rx="14" ry="7" fill="#dc2626" opacity="0.35"/>
+        <!-- Huge Bold-Ink Oval Cartoon Eyes -->
         <g class="mascot-eyes">
-          <ellipse cx="132" cy="126" rx="19" ry="23" fill="#ffffff"/>
+          <ellipse cx="132" cy="126" rx="22" ry="26.5" fill="#ffffff" stroke="#141418" stroke-width="4"/>
           <g class="mascot-pupils">
-            <circle cx="136" cy="129" r="9.5" fill="#161618"/>
-            <circle cx="139.2" cy="124.8" r="2.9" fill="#ffffff"/>
+            <ellipse cx="136" cy="128" rx="8" ry="10.5" fill="#141418"/>
+            <circle cx="139" cy="123" r="3" fill="#ffffff"/>
           </g>
-          <ellipse cx="188" cy="126" rx="19" ry="23" fill="#ffffff"/>
+          <ellipse cx="188" cy="126" rx="22" ry="26.5" fill="#ffffff" stroke="#141418" stroke-width="4"/>
           <g class="mascot-pupils">
-            <circle cx="192" cy="129" r="9.5" fill="#161618"/>
-            <circle cx="195.2" cy="124.8" r="2.9" fill="#ffffff"/>
+            <ellipse cx="192" cy="128" rx="8" ry="10.5" fill="#141418"/>
+            <circle cx="195" cy="123" r="3" fill="#ffffff"/>
           </g>
         </g>
+        <!-- Crisp confident toon smile -->
+        <path d="M140,164 Q160,182 180,164 Z" fill="#dc2626" stroke="#141418" stroke-width="3.6" stroke-linejoin="round"/>
+        <path d="M149,172 Q160,178 171,172" fill="#fb7185"/>
       </g>
-      ${badgeLabel ? `<g transform="translate(160, 26)">
-        <rect x="-46" y="-12" width="92" height="22" rx="11" fill="#fb923c"/>
-        <text x="0" y="3" text-anchor="middle" fill="#18181b" font-size="11" font-weight="700">${badgeLabel}</text>
+      ${badgeLabel ? `<g transform="translate(160, 24)">
+        <rect x="-48" y="-12" width="96" height="24" rx="12" fill="#fde047" stroke="#141418" stroke-width="2.6"/>
+        <text x="0" y="4" text-anchor="middle" fill="#141418" font-size="11" font-weight="900">${badgeLabel}</text>
       </g>` : ''}
     </svg>`;
   }
@@ -253,113 +254,109 @@ window.CPNS = window.CPNS || {};
     </svg>`;
   }
 
-  // Expressive Companion Mascot while solving questions (thinking, happy, encourage, flag)
+  // Bold-Ink Cel-Shaded Expressive Companion Mascot while solving questions
   function companionMascotSVG(mood, category) {
     const catColors = {
-      TWK: ['#a78bfa', '#7c3aed', '#f3e8ff'],
-      TIU: ['#60a5fa', '#2563eb', '#dbeafe'],
-      TKP: ['#f472b6', '#db2777', '#fce7f3']
+      TWK: ['#c084fc', '#9333ea'],
+      TIU: ['#60a5fa', '#2563eb'],
+      TKP: ['#f472b6', '#db2777']
     };
-    let [c1, c2, c0] = catColors[category] || ['#fb923c', '#ea580c', '#ffedd5'];
-    if (mood === 'happy') [c1, c2, c0] = ['#4ade80', '#16a34a', '#dcfce7'];
-    else if (mood === 'encourage') [c1, c2, c0] = ['#fb923c', '#ea580c', '#ffedd5'];
-    else if (mood === 'flag') [c1, c2, c0] = ['#fbbf24', '#d97706', '#fef3c7'];
+    let [c1, c2] = catColors[category] || ['#fb923c', '#ea580c'];
+    if (mood === 'happy') [c1, c2] = ['#4ade80', '#16a34a'];
+    else if (mood === 'encourage') [c1, c2] = ['#fb923c', '#ea580c'];
+    else if (mood === 'flag') [c1, c2] = ['#facc15', '#d97706'];
 
-    const gid = `cmp_${mood}_${category || 'x'}`;
     let faceSvg = '';
     if (mood === 'happy') {
       faceSvg = `
-        <path d="M22 36 Q28 29 34 36" fill="none" stroke="#161618" stroke-width="3.2" stroke-linecap="round"/>
-        <path d="M46 36 Q52 29 58 36" fill="none" stroke="#161618" stroke-width="3.2" stroke-linecap="round"/>
-        <path d="M31 44 Q40 53 49 44 Z" fill="#161618"/>
-        <circle cx="13" cy="14" r="3" fill="#fde047" class="sparkle-pop"/>
-        <circle cx="67" cy="16" r="2.6" fill="#fde047" class="sparkle-pop"/>
+        <g class="mascot-eyes">
+          <ellipse cx="29" cy="35" rx="8.2" ry="10.2" fill="#ffffff" stroke="#141418" stroke-width="2.4"/>
+          <circle cx="30" cy="35.5" r="3.4" fill="#141418"/>
+          <ellipse cx="51" cy="35" rx="8.2" ry="10.2" fill="#ffffff" stroke="#141418" stroke-width="2.4"/>
+          <circle cx="52" cy="35.5" r="3.4" fill="#141418"/>
+        </g>
+        <path d="M32 48 Q40 57 48 48 Z" fill="#dc2626" stroke="#141418" stroke-width="2.2" stroke-linejoin="round"/>
+        <circle cx="11" cy="14" r="3.2" fill="#fde047" stroke="#141418" stroke-width="1.4" class="sparkle-pop"/>
+        <circle cx="69" cy="16" r="2.8" fill="#fde047" stroke="#141418" stroke-width="1.4" class="sparkle-pop"/>
       `;
     } else if (mood === 'encourage') {
       faceSvg = `
         <g class="mascot-eyes">
-          <ellipse cx="29" cy="35" rx="6.5" ry="7.8" fill="#ffffff"/>
-          <circle cx="30" cy="36" r="3.4" fill="#161618"/>
-          <circle cx="31.2" cy="34.5" r="1.2" fill="#ffffff"/>
-          <ellipse cx="51" cy="35" rx="6.5" ry="7.8" fill="#ffffff"/>
-          <circle cx="52" cy="36" r="3.4" fill="#161618"/>
-          <circle cx="53.2" cy="34.5" r="1.2" fill="#ffffff"/>
+          <ellipse cx="29" cy="36" rx="8" ry="9.8" fill="#ffffff" stroke="#141418" stroke-width="2.4"/>
+          <circle cx="30" cy="37" r="3.2" fill="#141418"/>
+          <ellipse cx="51" cy="36" rx="8" ry="9.8" fill="#ffffff" stroke="#141418" stroke-width="2.4"/>
+          <circle cx="52" cy="37" r="3.2" fill="#141418"/>
         </g>
-        <path d="M33 46 Q40 50 47 46" fill="none" stroke="#161618" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M22 26 L36 30 M58 26 L44 30" stroke="#141418" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M34 50 Q40 53.5 46 50" fill="none" stroke="#141418" stroke-width="2.4" stroke-linecap="round"/>
       `;
     } else {
       faceSvg = `
         <g class="mascot-eyes">
-          <ellipse cx="29" cy="34" rx="6.8" ry="8.2" fill="#ffffff"/>
+          <ellipse cx="29" cy="35" rx="8.2" ry="10.2" fill="#ffffff" stroke="#141418" stroke-width="2.4"/>
           <g class="mascot-pupils">
-            <circle cx="30.8" cy="34.5" r="3.6" fill="#161618"/>
-            <circle cx="32" cy="33" r="1.2" fill="#ffffff"/>
+            <circle cx="30.6" cy="35.5" r="3.4" fill="#141418"/>
+            <circle cx="31.8" cy="33.8" r="1.2" fill="#ffffff"/>
           </g>
-          <ellipse cx="51" cy="34" rx="6.8" ry="8.2" fill="#ffffff"/>
+          <ellipse cx="51" cy="35" rx="8.2" ry="10.2" fill="#ffffff" stroke="#141418" stroke-width="2.4"/>
           <g class="mascot-pupils">
-            <circle cx="52.8" cy="34.5" r="3.6" fill="#161618"/>
-            <circle cx="54" cy="33" r="1.2" fill="#ffffff"/>
+            <circle cx="52.6" cy="35.5" r="3.4" fill="#141418"/>
+            <circle cx="53.8" cy="33.8" r="1.2" fill="#ffffff"/>
           </g>
         </g>
-        <path d="M35 46 Q40 49 45 46" fill="none" stroke="#161618" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M35 50 Q40 53.5 45 50" fill="none" stroke="#141418" stroke-width="2.4" stroke-linecap="round"/>
       `;
     }
 
-    return `<svg viewBox="0 0 80 72" width="64" height="58" class="companion-svg" aria-hidden="true">
-      <defs>
-        <linearGradient id="${gid}" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="${c0}"/>
-          <stop offset="45%" stop-color="${c1}"/>
-          <stop offset="100%" stop-color="${c2}"/>
-        </linearGradient>
-      </defs>
+    return `<svg viewBox="0 0 80 74" width="64" height="58" class="companion-svg" aria-hidden="true">
       <g class="mascot-body-breathe">
-        <path d="M12,70 L12,38 C12,16 24,8 40,8 C56,8 68,16 68,38 L68,70 Z" fill="url(#${gid})"/>
-        <ellipse cx="21" cy="44" rx="5.5" ry="3" fill="#f472b6" opacity="0.45"/>
-        <ellipse cx="59" cy="44" rx="5.5" ry="3" fill="#f472b6" opacity="0.45"/>
+        <path d="M13,71 L13,40 C13,18 25,10 40,10 C55,10 67,18 67,40 L67,71 Z" fill="${c1}" stroke="#141418" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M51,14 C61,20 65,30 65,40 L65,69 L54,69 C57,48 56,28 51,14 Z" fill="${c2}" opacity="0.52"/>
+        <path d="M27,15 L36,4 L44,12 L54,4 L56,16 Q40,12 27,15 Z" fill="#141418"/>
+        <ellipse cx="20" cy="48" rx="4.5" ry="2.4" fill="#f43f5e" opacity="0.45"/>
+        <ellipse cx="60" cy="48" rx="4.5" ry="2.4" fill="#f43f5e" opacity="0.45"/>
         ${faceSvg}
       </g>
     </svg>`;
   }
 
-  // Adorable Trio of Study Mascots for the Study Hub Hero Banner
+  // Bold-Ink Cel-Shaded Trio of Study Mascots for the Study Hub Hero Banner
   function studyTrioBannerSVG() {
-    return `<svg viewBox="0 0 240 94" class="study-trio-svg" aria-hidden="true">
-      <defs>
-        <linearGradient id="trPurp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f3e8ff"/><stop offset="100%" stop-color="#9333ea"/></linearGradient>
-        <linearGradient id="trBlue" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#dbeafe"/><stop offset="100%" stop-color="#2563eb"/></linearGradient>
-        <linearGradient id="trPink" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fce7f3"/><stop offset="100%" stop-color="#ec4899"/></linearGradient>
-      </defs>
-      <!-- Left Purple TWK Blob -->
+    return `<svg viewBox="0 0 240 98" class="study-trio-svg" aria-hidden="true">
+      <!-- Left Purple TWK Toon -->
       <g class="mascot-body-breathe" style="animation-delay:0s">
-        <path d="M14,94 L14,48 C14,24 32,16 50,16 C68,16 86,24 86,48 L86,94 Z" fill="url(#trPurp)"/>
+        <path d="M14,96 L14,50 C14,26 32,18 50,18 C68,18 86,26 86,50 L86,96 Z" fill="#c084fc" stroke="#141418" stroke-width="3.4" stroke-linejoin="round"/>
+        <path d="M34,22 L44,10 L54,20 L66,11 L68,24 Z" fill="#141418"/>
         <g class="mascot-eyes">
-          <ellipse cx="39" cy="49" rx="7" ry="8.5" fill="#fff"/><circle cx="41" cy="50" r="3.6" fill="#161618"/>
-          <ellipse cx="61" cy="49" rx="7" ry="8.5" fill="#fff"/><circle cx="63" cy="50" r="3.6" fill="#161618"/>
+          <ellipse cx="38" cy="51" rx="8.5" ry="10.5" fill="#ffffff" stroke="#141418" stroke-width="2.6"/><circle cx="40" cy="52" r="3.6" fill="#141418"/>
+          <ellipse cx="62" cy="51" rx="8.5" ry="10.5" fill="#ffffff" stroke="#141418" stroke-width="2.6"/><circle cx="64" cy="52" r="3.6" fill="#141418"/>
         </g>
-        <path d="M44 62 Q50 67 56 62" fill="none" stroke="#161618" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M44 68 Q50 74 56 68" fill="none" stroke="#141418" stroke-width="2.6" stroke-linecap="round"/>
       </g>
-      <!-- Right Pink TKP Cloud -->
+      <!-- Right Pink TKP Toon -->
       <g class="mascot-body-breathe" style="animation-delay:0.7s">
-        <path d="M154,94 L154,48 C154,24 172,16 190,16 C208,16 226,24 226,48 L226,94 Z" fill="url(#trPink)"/>
+        <path d="M154,96 L154,50 C154,26 172,18 190,18 C208,18 226,26 226,50 L226,96 Z" fill="#f472b6" stroke="#141418" stroke-width="3.4" stroke-linejoin="round"/>
+        <path d="M174,22 L184,10 L194,20 L206,11 L208,24 Z" fill="#141418"/>
         <g class="mascot-eyes">
-          <ellipse cx="179" cy="49" rx="7" ry="8.5" fill="#fff"/><circle cx="177" cy="50" r="3.6" fill="#161618"/>
-          <ellipse cx="201" cy="49" rx="7" ry="8.5" fill="#fff"/><circle cx="199" cy="50" r="3.6" fill="#161618"/>
+          <ellipse cx="178" cy="51" rx="8.5" ry="10.5" fill="#ffffff" stroke="#141418" stroke-width="2.6"/><circle cx="176" cy="52" r="3.6" fill="#141418"/>
+          <ellipse cx="202" cy="51" rx="8.5" ry="10.5" fill="#ffffff" stroke="#141418" stroke-width="2.6"/><circle cx="200" cy="52" r="3.6" fill="#141418"/>
         </g>
-        <path d="M184 62 Q190 67 196 62" fill="none" stroke="#161618" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M184 68 Q190 74 196 68" fill="none" stroke="#141418" stroke-width="2.6" stroke-linecap="round"/>
       </g>
       <!-- Center Blue TIU Hero -->
       <g class="mascot-body-breathe" style="animation-delay:0.35s">
-        <path d="M78,94 L78,40 C78,12 98,4 120,4 C142,4 162,12 162,40 L162,94 Z" fill="url(#trBlue)"/>
-        <ellipse cx="94" cy="56" rx="6.5" ry="3.4" fill="#f472b6" opacity="0.48"/>
-        <ellipse cx="146" cy="56" rx="6.5" ry="3.4" fill="#f472b6" opacity="0.48"/>
+        <path d="M78,96 L78,44 C78,16 98,10 120,10 C142,10 162,16 162,44 L162,96 Z" fill="#60a5fa" stroke="#141418" stroke-width="3.6" stroke-linejoin="round"/>
+        <path d="M138,15 C152,22 160,32 160,44 L160,94 L142,94 C146,66 146,34 138,15 Z" fill="#2563eb" opacity="0.52"/>
+        <path d="M98,16 L112,2 L124,14 L140,3 L144,18 Q120,13 98,16 Z" fill="#141418"/>
+        <ellipse cx="92" cy="62" rx="6" ry="3.2" fill="#f43f5e" opacity="0.45"/>
+        <ellipse cx="148" cy="62" rx="6" ry="3.2" fill="#f43f5e" opacity="0.45"/>
         <g class="mascot-eyes">
-          <ellipse cx="106" cy="42" rx="8.5" ry="10" fill="#fff"/>
-          <g class="mascot-pupils"><circle cx="108" cy="43" r="4.5" fill="#161618"/><circle cx="109.5" cy="41.2" r="1.4" fill="#fff"/></g>
-          <ellipse cx="134" cy="42" rx="8.5" ry="10" fill="#fff"/>
-          <g class="mascot-pupils"><circle cx="136" cy="43" r="4.5" fill="#161618"/><circle cx="137.5" cy="41.2" r="1.4" fill="#fff"/></g>
+          <ellipse cx="105" cy="46" rx="10.5" ry="12.8" fill="#ffffff" stroke="#141418" stroke-width="2.8"/>
+          <g class="mascot-pupils"><circle cx="107" cy="47" r="4.4" fill="#141418"/><circle cx="108.6" cy="44.8" r="1.4" fill="#ffffff"/></g>
+          <ellipse cx="135" cy="46" rx="10.5" ry="12.8" fill="#ffffff" stroke="#141418" stroke-width="2.8"/>
+          <g class="mascot-pupils"><circle cx="137" cy="47" r="4.4" fill="#141418"/><circle cx="138.6" cy="44.8" r="1.4" fill="#ffffff"/></g>
         </g>
-        <path d="M111 58 Q120 66 129 58" fill="none" stroke="#161618" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M111 64 Q120 75 129 64 Z" fill="#dc2626" stroke="#141418" stroke-width="2.6" stroke-linejoin="round"/>
       </g>
     </svg>`;
   }

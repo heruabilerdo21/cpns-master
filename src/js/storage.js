@@ -18,6 +18,7 @@ window.CPNS = window.CPNS || {};
       id,
       name: (name || 'Pejuang NIP').trim(),
       target: (target || 'CPNS 2026 Umum').trim(),
+      groupCode: 'UMUM',
       color: color || '#b692f6',
       createdAt: new Date().toISOString(),
       tryouts: [],
@@ -29,7 +30,26 @@ window.CPNS = window.CPNS || {};
       masteredCards: [],
       notes: {}, // { materialId: text }
       dailyActivity: {}, // { 'YYYY-MM-DD': { sessions: n, questions: n, mood: 'green'|'pink'|'orange'|'blue' } }
-      highScores: { math: 0, trap: 0, matrix: 0 },
+      highScores: { math: 0, trap: 0, matrix: 0, typo: 0, tkp5: 0, memory: 0, boss: 0, logic: 0, fishing: 0 },
+      bossBadges: [],
+      fishDex: {},
+      coins: 60,
+      xp: 0,
+      ownedRods: ['bamboo'],
+      ownedOutfits: [],
+      ownedPets: [],
+      activePet: 'none',
+      fishBag: {},
+      baits: { gold: 0, mythic: 0 },
+      duelWins: 0,
+      examDate: '2026-10-15',
+      equippedRod: 'bamboo',
+      unlockedIslands: ['teluk'],
+      activeIsland: 'teluk',
+      minionsDefeated: 0,
+      mythicCaught: false,
+      avatar: window.CPNS && window.CPNS.Avatar ? { ...window.CPNS.Avatar.DEFAULT_AVATAR } : null,
+      webTheme: 'obsidian',
       activeTryout: null
     };
   }
