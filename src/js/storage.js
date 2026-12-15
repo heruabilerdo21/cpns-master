@@ -109,6 +109,9 @@ window.CPNS = window.CPNS || {};
     const prof = getActiveProfile(state);
     mutator(prof, state);
     saveState(state);
+    if (window.CPNS && window.CPNS.Cloud && window.CPNS.Cloud.scheduleAutoSync) {
+      window.CPNS.Cloud.scheduleAutoSync(prof);
+    }
     return { state, profile: prof };
   }
 

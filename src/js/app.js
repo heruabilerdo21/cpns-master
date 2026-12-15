@@ -7,6 +7,8 @@
   const MiniGames = CPNS.MiniGames;
   const YT = CPNS.YTPlayer;
   const Extras = CPNS.Extras;
+  const Expansion = CPNS.Expansion;
+  const Town = CPNS.Town;
   const FX = CPNS.FX || { isSoundOn: () => false, toggleSound: () => false, play: () => {}, confetti: () => {}, floatBadge: () => {} };
 
   function getProfileAvatar(prof) {
@@ -49,6 +51,57 @@
     document.body.classList.remove('theme-obsidian', 'theme-sakura', 'theme-ocean', 'theme-cyber', 'theme-golden');
     if (t !== 'obsidian') document.body.classList.add('theme-' + t);
   }
+  const APP_PREFS_KEY = 'cpns_master_prefs_v1';
+  function loadAppPrefs() {
+    try {
+      const raw = localStorage.getItem(APP_PREFS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      const gfx = ['low', 'medium', 'high'].includes(parsed.graphics) ? parsed.graphics : (parsed.reduceMotion ? 'low' : 'medium');
+      return {
+        fontScale: parsed.fontScale || 'md',
+        haptic: parsed.haptic !== false,
+        reduceMotion: gfx === 'low' ? true : !!parsed.reduceMotion,
+        graphics: gfx
+      };
+    } catch (e) {
+      return { fontScale: 'md', haptic: true, reduceMotion: false, graphics: 'medium' };
+    }
+  }
+  function saveAppPrefs(patch) {
+    const next = Object.assign(loadAppPrefs(), patch || {});
+    try { localStorage.setItem(APP_PREFS_KEY, JSON.stringify(next)); } catch (e) {}
+    applyAppPrefs();
+    return next;
+  }
+  function applyAppPrefs() {
+    if (typeof document === 'undefined' || !document.body) return;
+    const prefs = loadAppPrefs();
+    document.body.classList.remove('font-scale-lg', 'font-scale-xl', 'reduce-motion', 'gfx-low', 'gfx-medium', 'gfx-high');
+    if (prefs.fontScale === 'lg') document.body.classList.add('font-scale-lg');
+    else if (prefs.fontScale === 'xl') document.body.classList.add('font-scale-xl');
+    document.body.classList.add('gfx-' + (prefs.graphics || 'medium'));
+    if (prefs.graphics === 'low' || prefs.reduceMotion) document.body.classList.add('reduce-motion');
+  }
+  function getProfilePrivacy(prof) {
+    const p = (prof && prof.privacy) || {};
+    return {
+      showLeaderboard: p.showLeaderboard !== false,
+      searchable: p.searchable !== false,
+      allowFriendReq: p.allowFriendReq !== false,
+      hideCoinsInShare: !!p.hideCoinsInShare
+    };
+  }
+  function renderProfileThumb(prof, size) {
+    const sz = size || 34;
+    const fCls = Expansion ? Expansion.getFrameClass(prof) : '';
+    if (prof && prof.photoData) {
+      return `<span class="avatar-mini-badge prof-photo-badge ${fCls}" style="width:${sz}px;height:${sz}px"><img src="${prof.photoData}" alt="${esc(prof.name || 'Profil')}" class="prof-photo-img" /></span>`;
+    }
+    if (Avatar) {
+      return `<span class="avatar-mini-badge ${fCls}" style="width:${sz}px;height:${sz}px">${Avatar.renderAvatarSVG(getProfileAvatar(prof), { portrait: true, size: sz })}</span>`;
+    }
+    return `<span class="avatar-dot ${fCls}" style="background:${esc((prof && prof.color) || '#b692f6')};width:${sz}px;height:${sz}px">${esc(initials((prof && prof.name) || 'PN'))}</span>`;
+  }
   function renderRewardTargetStrip(prof) {
     if (!Avatar || !Avatar.getNextRewardTarget) return '';
     const rt = Avatar.getNextRewardTarget(prof);
@@ -73,7 +126,8 @@
       return `🏆 ACHIEVEMENT UNLOCKED di CPNS Master 2026!\n\n${ach.emoji} *${ach.title}*\n"${ach.desc}"\n\n👤 ${prof.name} • Lv.${rpg.level} ${rpg.title}\n🏅 Pencapaian: ${unlocked.length}/${allAch.length} | 🐟 Ikan: ${fishCnt}/24 | ⚔️ Boss: ${bossCnt}/3\n\nAyo main RPG & latihan SKD CPNS 2026 bareng di:\nhttps://heruabilerdo21.github.io/cpns-master/`;
     }
     const topList = unlocked.slice(0, 5).map(a => `${a.emoji} ${a.title}`).join('\n') || '🌱 Baru memulai petualangan!';
-    return `🏆 KARTU ACHIEVEMENT RPG • CPNS Master 2026\n\n👤 ${prof.name} (Lv.${rpg.level} ${rpg.title} • ${rpg.xp} XP)\n🏅 Pencapaian: ${unlocked.length}/${allAch.length}\n🐟 Koleksi Ikan: ${fishCnt}/24 • 🏝️ Pulau: ${islCnt}/4\n⚔️ Boss Takluk: ${bossCnt}/3 • 🪙 Koin: ${getProfileCoins(prof)}\n\nLencana Terbuka:\n${topList}\n\nMain & latihan SKD CPNS 2026 gratis di:\nhttps://heruabilerdo21.github.io/cpns-master/`;
+    const coinTxt = getProfilePrivacy(prof).hideCoinsInShare ? '' : ` • 🪙 Koin: ${getProfileCoins(prof)}`;
+    return `🏆 KARTU ACHIEVEMENT RPG • CPNS Master 2026\n\n👤 ${prof.name} (Lv.${rpg.level} ${rpg.title} • ${rpg.xp} XP)\n🏅 Pencapaian: ${unlocked.length}/${allAch.length}\n🐟 Koleksi Ikan: ${fishCnt}/24 • 🏝️ Pulau: ${islCnt}/4\n⚔️ Boss Takluk: ${bossCnt}/3${coinTxt}\n\nLencana Terbuka:\n${topList}\n\nMain & latihan SKD CPNS 2026 gratis di:\nhttps://heruabilerdo21.github.io/cpns-master/`;
   }
 
   const ALL_QUESTIONS = [
@@ -228,6 +282,42 @@
     spinBusy: false,
     spinResult: null,
     musicTab: 'radio', // 'radio' | 'local' | 'youtube'
+    accountTab: 'register', // 'register' | 'login' | 'recover'
+    accountBusy: false,
+    accountErr: '',
+    accountInfo: '',
+    friendsData: { accepted: [], incoming: [], outgoing: [] },
+    friendsLoading: false,
+    friendsMsg: '',
+    vsBusy: false,
+    vsErr: '',
+    vsMode: 'ranked', // 'ranked' | 'classic'
+    vsCat: 'ALL',     // 'ALL' | 'TWK' | 'TIU' | 'TKP'
+    recentVsIds: [],
+    incomingCheers: [],
+    squadData: { mySquad: null, members: [], topSquads: [] },
+    squadLoading: false,
+    squadMsg: '',
+    squadBadge: '🏰',
+    chatCtx: null, // { type: 'dm'|'squad', key, title }
+    chatMessages: [],
+    chatLoading: false,
+    chatLastSentAt: 0,
+    visitingRoom: null, // null (own room) | { ownerName, prof }
+    basecampTab: 'items', // 'items' | 'themes'
+    basecampShopOpen: false,
+    townPlayers: [],
+    townChatMsgs: [],
+    townChatOpen: false,
+    townShopOpen: false,
+    townFriendsOpen: false,
+    townShopTab: 'house', // 'house' | 'yard' | 'garden' | 'seeds'
+    townSelectedPlot: 0,
+    townMyLastMsg: '',
+    worldTimeOverride: 'auto', // 'auto' (ikut jam dunia nyata!) | 'morning' | 'day' | 'sunset' | 'night'
+    profileView: 'menu', // 'menu' | 'setting' | 'saran' | 'about' | 'accounts'
+    saranCat: '💡 Ide Fitur Baru',
+    saranDraft: '',
     nipDraft: { themeId: 'aurora', instansi: '', formasi: 'Calon ASN 2026', quoteIdx: 0 }
   };
 
@@ -570,6 +660,10 @@
         mood: earned >= 4 ? 'pink' : 'blue'
       });
       if (Extras) Extras.addDailyQuestProgress(prof, 'dq_quiz', 1);
+      if (Expansion) {
+        Expansion.recordWrongQuestion(prof, q.id, earned >= 4);
+        Expansion.addSeasonXp(prof, earned >= 4 ? 12 : 4);
+      }
     });
 
     render();
@@ -598,19 +692,20 @@
     const dotColor = !onlineNow ? '#fb923c' : '#4ade80';
 
     if (ui.tab === 'home') {
-      const avMini = Avatar ? `<span class="avatar-mini-badge">${Avatar.renderAvatarSVG(getProfileAvatar(prof), { portrait: true, size: 34 })}</span>` : `<span class="avatar-dot" style="background:${esc(prof.color)}">${esc(initials(prof.name))}</span>`;
+      const avMini = renderProfileThumb(prof, 34);
+      const accSess = Cloud && Cloud.getSession ? Cloud.getSession() : null;
       return `<div class="topbar">
         <button class="topbar-profile-pill" data-action="open-profile" title="Profil & Studio Karakter 3D">
           ${avMini}
           <span>${esc(prof.name)}</span>
           <span style="opacity:.55;font-size:.75rem">▾</span>
         </button>
-        <div style="display:flex;align-items:center;gap:8px">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <button class="offline-chip" style="${accSess ? 'background:rgba(34,197,94,0.18);color:#86efac;border-color:rgba(74,222,128,0.4)' : 'background:rgba(244,114,182,0.18);color:#fbcfe8;border-color:rgba(244,114,182,0.4)'}" data-action="open-account" title="${accSess ? 'Akun Aktif: @' + esc(accSess.username) : 'Daftar / Login Akun biar data tidak hilang!'}">
+            ${accSess ? (accSess.mode === 'cloud' ? '☁️ ' : '🔐 ') + '@' + esc(accSess.username.slice(0, 10)) : '🔐 Akun'}
+          </button>
           <button class="offline-chip" style="background:rgba(250,204,21,0.16);color:#fde047;border-color:rgba(250,204,21,0.34)" data-action="open-avatar" title="Kustomisasi Karakter 3D & Lihat Koin">
             🎨 <span style="font-weight:800">🪙 ${getProfileCoins(prof)}</span>
-          </button>
-          <button class="offline-chip" style="${netColor}" data-action="open-cloud" title="Mode Hybrid Online/Offline & Skor Teman">
-            <span class="offline-dot" style="background:${dotColor}"></span>${netLabel}
           </button>
           <button class="icon-circle-btn ${YT && YT.getActive() ? 'music-btn-yt-live' : ''}" data-action="open-music" title="Musik Belajar & YouTube Player">${YT && YT.getActive() ? '🎬' : (FX.isBgmOn && FX.isBgmOn() ? '🎵' : '🔕')}</button>
           <button class="icon-circle-btn" data-action="toggle-sound" title="Suara Efek (SFX)">${FX.isSoundOn() ? '🔊' : '🔇'}</button>
@@ -628,12 +723,15 @@
       boss: '⚔️ Boss Battle SKD',
       logic: '🔗 Logika Kilat',
       fishing: '🎣 Mancing SKD',
-      mining: '⛏️ Tambang Permata'
+      mining: '⛏️ Tambang Permata',
+      vsonline: '⚔️ VS Online 1v1 Live',
+      survival: '🔥 Survival Tahan Banting',
+      gardening: '🌱 Kebun Bunga SKD'
     };
     const titles = {
       tryout: ui.tryoutSession ? 'Ujian CAT SKD' : ui.viewingResult ? 'Hasil Tryout' : 'Simulasi Tryout CAT',
       learn: ui.learnSub === 'materials' ? 'Materi SKD 2026' : ui.learnSub === 'flashcards' ? 'Kartu Hafalan' : 'Latihan Soal',
-      arcade: ui.game ? (gameTitles[ui.game.type] || 'Arcade Mini Games') : 'Arcade Mini Games (10)',
+      arcade: ui.game ? (gameTitles[ui.game.type] || 'Arcade Mini Games') : 'Arcade Mini Games (13)',
       insight: 'Insight Progres'
     };
 
@@ -717,8 +815,12 @@
           </div>
           <div style="font-size:.71rem;color:#d4d4d8;margin-top:3px">XP RPG ${rpgLv.inLevel}/${rpgLv.need} • 🏆 ${unlockedAchCount}/${totalAchCount} Achievement</div>
           <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px">
-            <button class="btn-accent" style="padding:7px 13px;font-size:.76rem" data-action="open-avatar">🎨 Studio & Pakaian</button>
-            <button class="btn-soft-dark" style="padding:7px 11px;font-size:.76rem" data-action="open-achievements">🏆 Achievement</button>
+            <button class="btn-accent" style="padding:7px 12px;font-size:.75rem" data-action="open-avatar">🎨 Studio</button>
+            <button class="btn-soft-dark" style="padding:7px 11px;font-size:.75rem" data-action="open-friends">👥 Teman</button>
+            <button class="btn-soft-dark" style="padding:7px 11px;font-size:.75rem;border-color:rgba(250,204,21,.42);color:#fde047" data-action="open-vs-hub">⚔️ VS Online</button>
+            <button class="btn-soft-dark" style="padding:7px 11px;font-size:.75rem;border-color:${Cloud && Cloud.getSession && Cloud.getSession() ? 'rgba(74,222,128,.45);color:#86efac' : 'rgba(244,114,182,.45);color:#fbcfe8'}" data-action="open-account">
+              ${Cloud && Cloud.getSession && Cloud.getSession() ? '☁️ Akun Aman' : '🔐 Daftar Akun'}
+            </button>
           </div>
         </div>
       </section>` : ''}
@@ -789,10 +891,11 @@
               <span style="font-weight:800;font-size:.82rem">Spin Hoki</span>
               <span style="font-size:.69rem;color:var(--text-muted)">Koin & Umpan</span>
             </button>
-            <button class="quick-hub-btn" data-action="open-duel-hub">
+            <button class="quick-hub-btn" data-action="open-vs-hub">
+              <span class="quick-hub-badge" style="background:#ef4444">LIVE</span>
               <span style="font-size:1.25rem">⚔️</span>
-              <span style="font-weight:800;font-size:.82rem">Duel 1v1 WA</span>
-              <span style="font-size:.69rem;color:var(--text-muted)">Tantang Teman</span>
+              <span style="font-weight:800;font-size:.82rem">VS Online 1v1</span>
+              <span style="font-size:.69rem;color:var(--text-muted)">Duel Live & WA</span>
             </button>
             <button class="quick-hub-btn" data-action="open-nip-card">
               <span style="font-size:1.25rem">🖼️</span>
@@ -800,6 +903,52 @@
               <span style="font-size:.69rem;color:var(--text-muted)">Wallpaper PNG</span>
             </button>
           </div>
+
+          ${Expansion ? (() => {
+            const sp = Expansion.getSeasonProgress(prof);
+            const wk = Expansion.analyzeWeaknesses(prof, ALL_QUESTIONS);
+            return `
+            <div class="quick-hub-strip" style="margin-top:8px">
+              <button class="quick-hub-btn" data-action="open-season">
+                ${sp.claimable > 0 ? `<span class="quick-hub-badge" style="background:#eab308;color:#18181b">${sp.claimable}</span>` : ''}
+                <span style="font-size:1.25rem">🎟️</span>
+                <span style="font-weight:800;font-size:.82rem">Season Pass</span>
+                <span style="font-size:.69rem;color:#fde047">Lv.${sp.level}/30</span>
+              </button>
+              <button class="quick-hub-btn" data-action="open-basecamp">
+                <span style="font-size:1.25rem">🏡</span>
+                <span style="font-weight:800;font-size:.82rem">Basecamp</span>
+                <span style="font-size:.69rem;color:var(--text-muted)">Kamar & Koleksi</span>
+              </button>
+              <button class="quick-hub-btn" data-action="open-squad">
+                <span style="font-size:1.25rem">🏰</span>
+                <span style="font-weight:800;font-size:.82rem">Squad & Chat</span>
+                <span style="font-size:.69rem;color:var(--text-muted)">Clan & DM Aman</span>
+              </button>
+              <button class="quick-hub-btn" data-action="open-doctor">
+                ${wk.wrongCount > 0 ? `<span class="quick-hub-badge" style="background:#ec4899">${wk.wrongCount}</span>` : ''}
+                <span style="font-size:1.25rem">🩺</span>
+                <span style="font-weight:800;font-size:.82rem">Dokter Soal</span>
+                <span style="font-size:.69rem;color:var(--text-muted)">Sembuhkan Salah</span>
+              </button>
+            </div>
+            ${Town ? (() => {
+              const td = Town.getTownData(prof);
+              const hi = Town.getHouseInfo(td.houseLevel);
+              const plantedCnt = td.garden.filter(Boolean).length;
+              return `
+              <button class="town-entry-banner" data-action="open-town">
+                <div style="display:flex;align-items:center;gap:11px;min-width:0;text-align:left">
+                  <span style="font-size:2rem;line-height:1">🏙️</span>
+                  <div style="min-width:0">
+                    <div style="font-weight:900;font-size:.94rem;color:#fff">Kota Pejuang NIP • Live Plaza & Kebun!</div>
+                    <div style="font-size:.73rem;color:#fef3c7">${hi.emoji} ${esc(hi.name)} (Lv.${hi.lv}) • 🌷 ${plantedCnt}/${hi.plots} Bunga • 💬 Ngobrol Bareng</div>
+                  </div>
+                </div>
+                <span class="hl-pill hl-peach" style="font-size:.72rem;font-weight:900;flex-shrink:0">Masuk →</span>
+              </button>`;
+            })() : ''}`;
+          })() : ''}
 
           <div class="countdown-radar-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
@@ -1782,10 +1931,486 @@
 
   // ==================== ARCADE MINI GAMES ENGINE ====================
   let fishingTimingRaf = null;
+  let vsPollInterval = null;
+  let vsAiInterval = null;
+  let vsMatchTimeout = null;
+  let chatPollInterval = null;
+  function stopChatPolling() {
+    if (chatPollInterval) { clearInterval(chatPollInterval); chatPollInterval = null; }
+  }
+
+  // ==================== FULL-SCREEN ISOMETRIC TOWN 60FPS WALK & PRESENCE ENGINE ====================
+  const townWalk = {
+    x: 740,
+    y: 605,
+    camX: 740,
+    camY: 605,
+    targetX: null,
+    targetY: null,
+    facing: 'right',
+    walking: false,
+    keys: {},
+    padDir: null,
+    nearSpot: null,
+    rafId: null,
+    syncTimer: null,
+    lastTs: 0
+  };
+
+  let townBubbleTimer = null;
+
+  function showMyTownBubble(text) {
+    ui.townMyLastMsg = text;
+    const b = document.getElementById('town-my-bubble');
+    if (b) {
+      b.textContent = text;
+      b.style.display = text ? '' : 'none';
+    }
+    if (townBubbleTimer) clearTimeout(townBubbleTimer);
+    if (text) {
+      townBubbleTimer = setTimeout(() => {
+        ui.townMyLastMsg = '';
+        const el = document.getElementById('town-my-bubble');
+        if (el) el.style.display = 'none';
+      }, 4500);
+    }
+  }
+
+  function patchTownChatFeedDOM() {
+    const sess = Cloud && Cloud.getSession ? Cloud.getSession() : null;
+    const myUid = sess ? sess.userId : 'me';
+    const msgs = ui.townChatMsgs || [];
+    const cntEl = document.getElementById('town-chat-count');
+    if (cntEl) cntEl.textContent = String(msgs.length);
+    const box = document.getElementById('town-chat-feed');
+    if (!box) return;
+    const nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 80;
+    box.innerHTML = msgs.length === 0
+      ? `<div style="text-align:center;color:var(--text-muted);font-size:.74rem;padding:18px">Sapa warga Kota Pejuang NIP! Pesanmu muncul otomatis beberapa detik di atas karaktermu! 💬</div>`
+      : msgs.map(m => {
+          const mine = m.sender_id === myUid || m.sender_id === 'me';
+          return `<div class="chat-bubble-row ${mine ? 'mine' : ''}">
+            <div class="chat-bubble ${mine ? 'mine' : ''}" style="font-size:.76rem;padding:6px 10px">
+              ${!mine ? `<div class="chat-sender">${esc(m.sender_name)}</div>` : ''}
+              <div>${esc(m.body)}</div>
+            </div>
+          </div>`;
+        }).join('');
+    if (nearBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  function getFallbackTownNeighbors() {
+    if (!Avatar) return [];
+    return [
+      { user_id: 'npc_1', nickname: 'Alya (Tetangga)', house_level: 3, pos_x: 675, pos_y: 572, last_msg: 'Semangat belajar SKD 2026! 🌷', _bubbleExpired: false, avatar_json: { gender: 'female', skin: '#fde4cf', hair: 'hijab_modern', hairColor: '#3b2416', outfit: 'kebaya_f', acc: 'none', aura: 'sparkle' } },
+      { user_id: 'npc_2', nickname: 'Raka (Pejuang)',  house_level: 4, pos_x: 925, pos_y: 572, last_msg: 'Yuk mabar VS Ranked! ⚔️', _bubbleExpired: false, avatar_json: { gender: 'male', skin: '#f6c8a8', hair: 'spiky', hairColor: '#1e1b26', outfit: 'korpri', acc: 'glasses', aura: 'cyan' } },
+      { user_id: 'npc_3', nickname: 'Nadia (Kolektor)', house_level: 5, pos_x: 1025, pos_y: 368, last_msg: 'Ayo mampir ke istanaku! 🏰', _bubbleExpired: false, avatar_json: { gender: 'female', skin: '#fde4cf', hair: 'long_wave', hairColor: '#5c3a21', outfit: 'batik_f', acc: 'crown', aura: 'gold' } }
+    ];
+  }
+
+  function stopTownLoop() {
+    if (townWalk.rafId) { cancelAnimationFrame(townWalk.rafId); townWalk.rafId = null; }
+    if (townWalk.syncTimer) { clearInterval(townWalk.syncTimer); townWalk.syncTimer = null; }
+    if (townBubbleTimer) { clearTimeout(townBubbleTimer); townBubbleTimer = null; }
+    townWalk.keys = {};
+    townWalk.padDir = null;
+    townWalk.targetX = null;
+    townWalk.targetY = null;
+  }
+
+  function syncTownOnlineNow() {
+    if (!Cloud || !Cloud.getSession || !Cloud.getSession() || !Cloud.isOnline()) return;
+    const prof = Storage.getActiveProfile();
+    Cloud.upsertTownPresence(prof, townWalk.x, townWalk.y, ui.townMyLastMsg || '').catch(() => {});
+    Promise.all([
+      Cloud.fetchTownPlayers ? Cloud.fetchTownPlayers() : Promise.resolve([]),
+      Cloud.fetchChatMessages ? Cloud.fetchChatMessages('town', 'main_plaza') : Promise.resolve([])
+    ]).then(([players, msgs]) => {
+      if (ui.modal !== 'town') return;
+      const realList = Array.isArray(players) ? players : [];
+      const prevPlayerCount = (ui.townPlayers || []).length;
+      const prevMsgSig = (ui.townChatMsgs || []).map(m => (m.id || '') + m.body).join('|');
+      const nextMsgs = Array.isArray(msgs) ? msgs : [];
+      const nextMsgSig = nextMsgs.map(m => (m.id || '') + m.body).join('|');
+      const nextPlayers = realList.length > 0 ? realList : getFallbackTownNeighbors();
+
+      // Update chat feed directly in DOM (ZERO full re-render lag!)
+      if (nextMsgSig !== prevMsgSig) {
+        ui.townChatMsgs = nextMsgs;
+        patchTownChatFeedDOM();
+      }
+      // Patch other players' speech bubbles directly for 5 seconds when message changes
+      nextPlayers.forEach(np => {
+        const old = (ui.townPlayers || []).find(o => String(o.user_id) === String(np.user_id));
+        if (np.last_msg && (!old || old.last_msg !== np.last_msg)) {
+          const bEl = document.querySelector(`[data-other-bubble="${np.user_id}"]`);
+          if (bEl) {
+            bEl.textContent = np.last_msg;
+            bEl.style.display = '';
+            setTimeout(() => {
+              const curEl = document.querySelector(`[data-other-bubble="${np.user_id}"]`);
+              if (curEl && curEl.textContent === np.last_msg) curEl.style.display = 'none';
+            }, 5000);
+          }
+        }
+      });
+      ui.townPlayers = nextPlayers;
+      if (nextPlayers.length !== prevPlayerCount) {
+        const inp = document.getElementById('town-chat-input');
+        const draft = inp ? inp.value : '';
+        render();
+        startTownLoop(false);
+        const nextInp = document.getElementById('town-chat-input');
+        if (nextInp && draft) nextInp.value = draft;
+        patchTownChatFeedDOM();
+      }
+    }).catch(() => {});
+  }
+
+  function startTownLoop(resetPos) {
+    if (townWalk.rafId) { cancelAnimationFrame(townWalk.rafId); townWalk.rafId = null; }
+    if (resetPos) {
+      townWalk.x = 740; townWalk.y = 605;
+      townWalk.camX = 740; townWalk.camY = 605;
+      townWalk.facing = 'right';
+      townWalk.nearSpot = null;
+      if (!ui.townPlayers || !ui.townPlayers.length) ui.townPlayers = getFallbackTownNeighbors();
+      // Auto-hide initial neighbor welcome bubbles after 5 seconds so they don't linger!
+      setTimeout(() => {
+        if (ui.modal !== 'town') return;
+        document.querySelectorAll('[data-other-bubble]').forEach(el => { el.style.display = 'none'; });
+        (ui.townPlayers || []).forEach(p => { p._bubbleExpired = true; });
+      }, 5000);
+    }
+    if (!townWalk.syncTimer) {
+      syncTownOnlineNow();
+      townWalk.syncTimer = setInterval(syncTownOnlineNow, 1800);
+    }
+    townWalk.lastTs = performance.now();
+
+    function step(ts) {
+      if (ui.modal !== 'town' || !Town) {
+        stopTownLoop();
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.008, (ts - townWalk.lastTs) / 1000));
+      townWalk.lastTs = ts;
+
+      const W = Town.TOWN_WORLD.w;
+      const H = Town.TOWN_WORLD.h;
+      const speed = 290;
+      let dx = 0, dy = 0;
+
+      if (townWalk.keys['ArrowUp'] || townWalk.keys['KeyW'] || townWalk.padDir === 'up') dy -= 1;
+      if (townWalk.keys['ArrowDown'] || townWalk.keys['KeyS'] || townWalk.padDir === 'down') dy += 1;
+      if (townWalk.keys['ArrowLeft'] || townWalk.keys['KeyA'] || townWalk.padDir === 'left') dx -= 1;
+      if (townWalk.keys['ArrowRight'] || townWalk.keys['KeyD'] || townWalk.padDir === 'right') dx += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        townWalk.targetX = null;
+        townWalk.targetY = null;
+        const len = Math.hypot(dx, dy) || 1;
+        dx /= len; dy /= len;
+      } else if (townWalk.targetX !== null && townWalk.targetY !== null) {
+        const tx = townWalk.targetX - townWalk.x;
+        const ty = townWalk.targetY - townWalk.y;
+        const dist = Math.hypot(tx, ty);
+        if (dist > 8) {
+          dx = tx / dist;
+          dy = ty / dist;
+        } else {
+          townWalk.targetX = null;
+          townWalk.targetY = null;
+          const tm = document.getElementById('town-tap-marker');
+          if (tm) tm.style.display = 'none';
+        }
+      }
+
+      const moving = dx !== 0 || dy !== 0;
+      if (moving) {
+        const nx = townWalk.x + dx * speed * dt;
+        const ny = townWalk.y + dy * speed * dt;
+        const res = Town && Town.resolveTownMove ? Town.resolveTownMove(townWalk.x, townWalk.y, nx, ny) : { x: Math.max(Town.TOWN_WORLD.minX, Math.min(Town.TOWN_WORLD.maxX, nx)), y: Math.max(Town.TOWN_WORLD.minY, Math.min(Town.TOWN_WORLD.maxY, ny)), blocked: false };
+        townWalk.x = res.x;
+        townWalk.y = res.y;
+        if (res.blocked && townWalk.targetX !== null) {
+          townWalk.targetX = null; townWalk.targetY = null;
+          const tm = document.getElementById('town-tap-marker');
+          if (tm) tm.style.display = 'none';
+        }
+        if (dx < -0.15) townWalk.facing = 'left';
+        else if (dx > 0.15) townWalk.facing = 'right';
+      }
+      townWalk.walking = moving;
+
+      const vp = document.getElementById('town-viewport');
+      const worldEl = document.getElementById('town-world-layer');
+      const playerEl = document.getElementById('town-player-actor');
+      const spriteEl = document.getElementById('town-player-sprite');
+
+      if (vp && worldEl) {
+        const vw = vp.clientWidth || window.innerWidth;
+        const vh = vp.clientHeight || window.innerHeight;
+        townWalk.camX += (townWalk.x - townWalk.camX) * Math.min(1, dt * 8.5);
+        townWalk.camY += (townWalk.y - townWalk.camY) * Math.min(1, dt * 8.5);
+        let offX = vw / 2 - townWalk.camX;
+        let offY = vh / 2 - townWalk.camY;
+        if (W <= vw) offX = (vw - W) / 2;
+        else offX = Math.min(0, Math.max(vw - W, offX));
+        if (H <= vh) offY = (vh - H) / 2;
+        else offY = Math.min(0, Math.max(vh - H, offY));
+        worldEl.style.transform = `translate3d(${offX.toFixed(1)}px, ${offY.toFixed(1)}px, 0)`;
+      }
+
+      if (playerEl) {
+        playerEl.style.transform = `translate3d(${townWalk.x.toFixed(1)}px, ${townWalk.y.toFixed(1)}px, 0)`;
+        playerEl.style.zIndex = String(Math.max(10, Math.round(townWalk.y / 10)));
+        playerEl.classList.toggle('walking', moving);
+      }
+      if (spriteEl) {
+        spriteEl.classList.toggle('face-left', townWalk.facing === 'left');
+      }
+
+      const spots = Town.getTownHotspots(Storage.getActiveProfile());
+      let nearest = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < spots.length; i++) {
+        const d = Math.hypot(spots[i].x - townWalk.x, spots[i].y - townWalk.y);
+        if (d <= spots[i].r && d < bestDist) { bestDist = d; nearest = spots[i]; }
+      }
+      const prevId = townWalk.nearSpot ? townWalk.nearSpot.id : null;
+      const nextId = nearest ? nearest.id : null;
+      if (prevId !== nextId) {
+        townWalk.nearSpot = nearest;
+        const zLbl = document.getElementById('town-zone-lbl');
+        const iBtn = document.getElementById('town-interact-btn');
+        if (zLbl) zLbl.textContent = nearest ? `📍 ${nearest.zone}` : '📍 Jalan Utama Kota NIP';
+        if (iBtn) {
+          if (nearest) {
+            iBtn.style.display = 'inline-flex';
+            iBtn.innerHTML = `<span>${nearest.emoji}</span> <strong>${esc(nearest.label)}</strong>`;
+          } else {
+            iBtn.style.display = 'none';
+          }
+        }
+      }
+
+      townWalk.rafId = requestAnimationFrame(step);
+    }
+    townWalk.rafId = requestAnimationFrame(step);
+  }
+
+  // ==================== FULL-SCREEN TOP-DOWN BASECAMP 60FPS WALK & CAMERA ENGINE ====================
+  const bcWalk = {
+    x: 600,
+    y: 455,
+    camX: 600,
+    camY: 455,
+    petX: 532,
+    petY: 470,
+    targetX: null,
+    targetY: null,
+    facing: 'right',
+    walking: false,
+    keys: {},
+    padDir: null,
+    nearSpot: null,
+    rafId: null,
+    lastTs: 0
+  };
+
+  function stopBasecampLoop() {
+    if (bcWalk.rafId) { cancelAnimationFrame(bcWalk.rafId); bcWalk.rafId = null; }
+    bcWalk.keys = {};
+    bcWalk.padDir = null;
+    bcWalk.targetX = null;
+    bcWalk.targetY = null;
+  }
+
+  function startBasecampLoop(resetPos) {
+    stopBasecampLoop();
+    if (resetPos) {
+      const visiting = ui.visitingRoom;
+      const targetProf = visiting ? visiting.prof : Storage.getActiveProfile();
+      const lv = Town ? Town.getTownData(targetProf).houseLevel : 2;
+      const sp = Town && Town.getRoomLayout ? Town.getRoomLayout(lv).spawn : { x: 590, y: 492 };
+      bcWalk.x = sp.x; bcWalk.y = sp.y;
+      bcWalk.camX = sp.x; bcWalk.camY = sp.y;
+      bcWalk.petX = sp.x - 52; bcWalk.petY = sp.y + 12;
+      bcWalk.facing = 'right';
+      bcWalk.nearSpot = null;
+    }
+    bcWalk.lastTs = performance.now();
+
+    function step(ts) {
+      if (ui.modal !== 'basecamp' || !Expansion) {
+        stopBasecampLoop();
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.008, (ts - bcWalk.lastTs) / 1000));
+      bcWalk.lastTs = ts;
+
+      const visiting = ui.visitingRoom;
+      const targetProf = visiting ? visiting.prof : Storage.getActiveProfile();
+      const houseLv = Town ? Town.getTownData(targetProf).houseLevel : 3;
+
+      const W = Expansion.BASECAMP_WORLD.w;
+      const H = Expansion.BASECAMP_WORLD.h;
+      const speed = 265;
+      let dx = 0, dy = 0;
+
+      if (bcWalk.keys['ArrowUp'] || bcWalk.keys['KeyW'] || bcWalk.padDir === 'up') dy -= 1;
+      if (bcWalk.keys['ArrowDown'] || bcWalk.keys['KeyS'] || bcWalk.padDir === 'down') dy += 1;
+      if (bcWalk.keys['ArrowLeft'] || bcWalk.keys['KeyA'] || bcWalk.padDir === 'left') dx -= 1;
+      if (bcWalk.keys['ArrowRight'] || bcWalk.keys['KeyD'] || bcWalk.padDir === 'right') dx += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        bcWalk.targetX = null;
+        bcWalk.targetY = null;
+        const len = Math.hypot(dx, dy) || 1;
+        dx /= len; dy /= len;
+      } else if (bcWalk.targetX !== null && bcWalk.targetY !== null) {
+        const tx = bcWalk.targetX - bcWalk.x;
+        const ty = bcWalk.targetY - bcWalk.y;
+        const dist = Math.hypot(tx, ty);
+        if (dist > 8) {
+          dx = tx / dist;
+          dy = ty / dist;
+        } else {
+          bcWalk.targetX = null;
+          bcWalk.targetY = null;
+          const tm = document.getElementById('bc-tap-marker');
+          if (tm) tm.style.display = 'none';
+        }
+      }
+
+      const moving = dx !== 0 || dy !== 0;
+      if (moving) {
+        const nx = bcWalk.x + dx * speed * dt;
+        const ny = bcWalk.y + dy * speed * dt;
+        const res = Town && Town.resolveBasecampMove
+          ? Town.resolveBasecampMove(bcWalk.x, bcWalk.y, nx, ny, houseLv, targetProf)
+          : { x: Math.max(Expansion.BASECAMP_WORLD.minX, Math.min(Expansion.BASECAMP_WORLD.maxX, nx)), y: Math.max(Expansion.BASECAMP_WORLD.minY, Math.min(Expansion.BASECAMP_WORLD.maxY, ny)), blocked: false };
+        bcWalk.x = res.x;
+        bcWalk.y = res.y;
+        if (res.blocked && bcWalk.targetX !== null) {
+          bcWalk.targetX = null; bcWalk.targetY = null;
+          const tm = document.getElementById('bc-tap-marker');
+          if (tm) tm.style.display = 'none';
+        }
+        if (dx < -0.15) bcWalk.facing = 'left';
+        else if (dx > 0.15) bcWalk.facing = 'right';
+      }
+      bcWalk.walking = moving;
+
+      // Smooth Pet trailing follower (also obeys House Level isometric floor walls!)
+      const goalPetX = bcWalk.x + (bcWalk.facing === 'right' ? -56 : 56);
+      const goalPetY = bcWalk.y + 14;
+      const candPetX = bcWalk.petX + (goalPetX - bcWalk.petX) * Math.min(1, dt * 5.2);
+      const candPetY = bcWalk.petY + (goalPetY - bcWalk.petY) * Math.min(1, dt * 5.2);
+      if (!Town || !Town.isBasecampWalkable || Town.isBasecampWalkable(candPetX, candPetY, houseLv, targetProf)) {
+        bcWalk.petX = candPetX;
+        bcWalk.petY = candPetY;
+      } else {
+        bcWalk.petX += (bcWalk.x - bcWalk.petX) * Math.min(1, dt * 5.2);
+        bcWalk.petY += (bcWalk.y - bcWalk.petY) * Math.min(1, dt * 5.2);
+      }
+
+      // Smooth top-down follow camera clamped to viewport!
+      const vp = document.getElementById('bc-viewport');
+      const worldEl = document.getElementById('bc-world-layer');
+      const playerEl = document.getElementById('bc-player-actor');
+      const spriteEl = document.getElementById('bc-player-sprite');
+      const petEl = document.getElementById('bc-pet-actor');
+
+      if (vp && worldEl) {
+        const vw = vp.clientWidth || window.innerWidth;
+        const vh = vp.clientHeight || window.innerHeight;
+        bcWalk.camX += (bcWalk.x - bcWalk.camX) * Math.min(1, dt * 8.5);
+        bcWalk.camY += (bcWalk.y - bcWalk.camY) * Math.min(1, dt * 8.5);
+
+        let offX = vw / 2 - bcWalk.camX;
+        let offY = vh / 2 - bcWalk.camY;
+        if (W <= vw) offX = (vw - W) / 2;
+        else offX = Math.min(0, Math.max(vw - W, offX));
+        if (H <= vh) offY = (vh - H) / 2;
+        else offY = Math.min(0, Math.max(vh - H, offY));
+
+        worldEl.style.transform = `translate3d(${offX.toFixed(1)}px, ${offY.toFixed(1)}px, 0)`;
+      }
+
+      if (playerEl) {
+        playerEl.style.transform = `translate3d(${bcWalk.x.toFixed(1)}px, ${bcWalk.y.toFixed(1)}px, 0)`;
+        playerEl.style.zIndex = String(Math.max(12, Math.round(bcWalk.y / 10)));
+        playerEl.classList.toggle('walking', moving);
+      }
+      if (spriteEl) {
+        spriteEl.classList.toggle('face-left', bcWalk.facing === 'left');
+      }
+      if (petEl) {
+        petEl.style.transform = `translate3d(${bcWalk.petX.toFixed(1)}px, ${bcWalk.petY.toFixed(1)}px, 0)`;
+        petEl.style.zIndex = String(Math.max(10, Math.round(bcWalk.petY / 10)));
+      }
+
+      // Check proximity hotspots & update HUD pill without full re-render!
+      const spots = Expansion.getBasecampHotspots(targetProf, !!visiting);
+      let nearest = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < spots.length; i++) {
+        const d = Math.hypot(spots[i].x - bcWalk.x, spots[i].y - bcWalk.y);
+        if (d <= spots[i].r && d < bestDist) { bestDist = d; nearest = spots[i]; }
+      }
+      const prevId = bcWalk.nearSpot ? bcWalk.nearSpot.id : null;
+      const nextId = nearest ? nearest.id : null;
+      if (prevId !== nextId) {
+        bcWalk.nearSpot = nearest;
+        const zLbl = document.getElementById('bc-zone-lbl');
+        const iBtn = document.getElementById('bc-interact-btn');
+        if (zLbl) zLbl.textContent = nearest ? `📍 ${nearest.zone}` : '📍 Ruang Utama Basecamp';
+        if (iBtn) {
+          if (nearest) {
+            iBtn.style.display = 'inline-flex';
+            iBtn.innerHTML = `<span>${nearest.emoji}</span> <strong>${esc(nearest.label)}</strong>`;
+          } else {
+            iBtn.style.display = 'none';
+          }
+        }
+      }
+
+      bcWalk.rafId = requestAnimationFrame(step);
+    }
+    bcWalk.rafId = requestAnimationFrame(step);
+  }
+  function startChatPolling() {
+    stopChatPolling();
+    chatPollInterval = setInterval(() => {
+      if (ui.modal !== 'chat' || !ui.chatCtx || !Cloud) {
+        stopChatPolling();
+        return;
+      }
+      Cloud.fetchChatMessages(ui.chatCtx.type, ui.chatCtx.key).then(msgs => {
+        if (ui.modal !== 'chat' || !ui.chatCtx) return;
+        const prevLen = (ui.chatMessages || []).length;
+        ui.chatMessages = msgs;
+        if (msgs.length !== prevLen) {
+          const inp = document.getElementById('chat-msg-input');
+          const draft = inp ? inp.value : '';
+          render();
+          const nextInp = document.getElementById('chat-msg-input');
+          if (nextInp && draft) nextInp.value = draft;
+          const box = document.getElementById('chat-feed-box');
+          if (box) box.scrollTop = box.scrollHeight;
+        }
+      });
+    }, 3000);
+  }
   function stopGameTimers() {
     if (gameInterval) { clearInterval(gameInterval); gameInterval = null; }
     if (gameNextTimeout) { clearTimeout(gameNextTimeout); gameNextTimeout = null; }
     if (fishingTimingRaf) { cancelAnimationFrame(fishingTimingRaf); fishingTimingRaf = null; }
+    if (vsPollInterval) { clearInterval(vsPollInterval); vsPollInterval = null; }
+    if (vsAiInterval) { clearInterval(vsAiInterval); vsAiInterval = null; }
+    if (vsMatchTimeout) { clearTimeout(vsMatchTimeout); vsMatchTimeout = null; }
   }
 
   function saveGameHighScore(type, score, answered) {
@@ -1819,6 +2444,9 @@
       if (Extras) {
         Extras.addDailyQuestProgress(prof, 'dq_game', 1);
         if (answered > 0) Extras.addDailyQuestProgress(prof, 'dq_quiz', answered);
+      }
+      if (Expansion && score > 0) {
+        Expansion.addSeasonXp(prof, Math.max(15, Math.min(55, Math.round(score * 0.18))));
       }
     });
     if (ui.game) {
@@ -3465,6 +4093,822 @@
     render(true);
   }
 
+  // ==================== GAME 11: RANDOM VS SOAL CPNS (RANKED & CLASSIC + ACAK SOAL & A-E!) ====================
+  const VS_RANK_TIERS = [
+    { min: 0,    name: 'Perunggu I',  emoji: '🥉', color: '#cd7f32', next: 100 },
+    { min: 100,  name: 'Perunggu II', emoji: '🥉', color: '#f59e0b', next: 200 },
+    { min: 200,  name: 'Perak I',     emoji: '🥈', color: '#cbd5e1', next: 350 },
+    { min: 350,  name: 'Perak II',    emoji: '🥈', color: '#94a3b8', next: 500 },
+    { min: 500,  name: 'Emas I',      emoji: '🥇', color: '#facc15', next: 700 },
+    { min: 700,  name: 'Emas II',     emoji: '🥇', color: '#eab308', next: 900 },
+    { min: 900,  name: 'Berlian',     emoji: '💎', color: '#38bdf8', next: 1200 },
+    { min: 1200, name: 'Mythic ASN',  emoji: '👑', color: '#e879f9', next: 1500 }
+  ];
+
+  function getProfileRankPoints(prof) {
+    return typeof (prof && prof.rankPoints) === 'number' ? Math.max(0, prof.rankPoints) : 100;
+  }
+
+  function getRankTier(rp) {
+    const pts = Math.max(0, Number(rp) || 0);
+    let tier = VS_RANK_TIERS[0];
+    for (let i = 0; i < VS_RANK_TIERS.length; i++) {
+      if (pts >= VS_RANK_TIERS[i].min) tier = VS_RANK_TIERS[i];
+    }
+    const span = Math.max(1, tier.next - tier.min);
+    const pct = pts >= 1200 ? 100 : Math.min(100, Math.max(0, Math.round(((pts - tier.min) / span) * 100)));
+    return Object.assign({}, tier, { rp: pts, pct });
+  }
+
+  // Fisher-Yates shuffle untuk OPSI A/B/C/D/E agar posisi jawaban benar selalu BERBEDA & tidak pernah sama!
+  function shuffleQuestionOptions(q) {
+    if (!q || !Array.isArray(q.options) || q.options.length < 2) return q;
+    const indices = q.options.map((_, i) => i);
+    for (let i = indices.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = indices[i];
+      indices[i] = indices[j];
+      indices[j] = tmp;
+    }
+    const newOptions = indices.map(i => q.options[i]);
+    const copy = Object.assign({}, q, { options: newOptions });
+    if (q.category === 'TKP' && Array.isArray(q.scores)) {
+      copy.scores = indices.map(i => q.scores[i]);
+    } else if (typeof q.answer === 'number') {
+      copy.answer = indices.indexOf(q.answer);
+    }
+    return copy;
+  }
+
+  function buildRandomVsDeck(mode, cat, customIds) {
+    const count = mode === 'ranked' ? 10 : 8;
+    let chosen = [];
+    if (Array.isArray(customIds) && customIds.length > 0) {
+      // Meskipun dari room yang sama, urutan soal & opsi A-E tetap diacak unik untuk tiap pemain!
+      chosen = MiniGames.shuffle(customIds.map(id => QUESTION_MAP[id]).filter(Boolean));
+    } else {
+      let pool = ALL_QUESTIONS.filter(q => !cat || cat === 'ALL' || q.category === cat);
+      // Hindari soal yang baru saja muncul di pertandingan VS sebelumnya
+      const recentSet = new Set(ui.recentVsIds || []);
+      const freshPool = pool.filter(q => !recentSet.has(q.id));
+      if (freshPool.length >= count) pool = freshPool;
+
+      if (mode === 'ranked') {
+        const harder = MiniGames.shuffle(pool.filter(q => q.difficulty === 'hard' || q.difficulty === 'medium'));
+        const rest = MiniGames.shuffle(pool.filter(q => q.difficulty !== 'hard' && q.difficulty !== 'medium'));
+        chosen = MiniGames.shuffle([...harder.slice(0, Math.min(count, harder.length)), ...rest].slice(0, count));
+      } else {
+        chosen = MiniGames.shuffle(pool).slice(0, count);
+      }
+      ui.recentVsIds = [...(ui.recentVsIds || []), ...chosen.map(q => q.id)].slice(-40);
+    }
+    return chosen.map(q => shuffleQuestionOptions(q));
+  }
+
+  function generateRandomRival(mode, myRp) {
+    const names = [
+      'Raka Pratama', 'Nadia Putri', 'Dimas Saputra', 'Alya Azzahra',
+      'Fajar Nugroho', 'Salsa Kirana', 'Bagas Wijaya', 'Dewi Lestari',
+      'Reza Mahendra', 'Citra Maharani', 'Gilang Ramadhan', 'Putri Handayani',
+      'Kevin Santoso', 'Nabila Rahma', 'Yoga Permana', 'Tiara Kusuma',
+      'Arif Hidayat', 'Intan Permata'
+    ];
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const gender = Math.random() < 0.5 ? 'male' : 'female';
+    const maleHairs = ['spiky', 'curtain', 'fade', 'pompadour'];
+    const femaleHairs = ['long_wave', 'bob_cute', 'ponytail', 'hijab_modern'];
+    const maleOutfits = ['batik', 'korpri', 'blazer_m', 'hoodie_m', 'pdh_m'];
+    const femaleOutfits = ['batik_f', 'korpri_f', 'blazer_f', 'kebaya_f', 'pdh_f'];
+    const skins = ['#fde4cf', '#f6c8a8', '#e2a77c', '#c68658'];
+    const hairCols = ['#1e1b26', '#3b2416', '#5c3a21', '#1e3a8a', '#7c2d12'];
+    const rawAv = {
+      gender,
+      skin: pick(skins),
+      hair: pick(gender === 'male' ? maleHairs : femaleHairs),
+      hairColor: pick(hairCols),
+      outfit: pick(gender === 'male' ? maleOutfits : femaleOutfits),
+      acc: pick(['none', 'glasses', 'headset', 'crown']),
+      aura: pick(['none', 'sparkle', 'cyan', 'gold'])
+    };
+    const rivalRp = Math.max(20, (myRp || 100) + Math.floor((Math.random() - 0.48) * 140));
+    const botCfg = Expansion ? Expansion.getBotDifficultyForRank(mode, myRp) : { accuracy: mode === 'ranked' ? 0.72 : 0.60, paceChance: 0.45, label: 'Rival' };
+    return {
+      name: pick(names),
+      avatar: Avatar ? Avatar.normalizeAvatar(rawAv) : rawAv,
+      rp: rivalRp,
+      tier: getRankTier(rivalRp),
+      accuracy: botCfg.accuracy,
+      paceChance: botCfg.paceChance,
+      botLabel: botCfg.label
+    };
+  }
+
+  function startVsQuestionTimer() {
+    if (gameInterval) { clearInterval(gameInterval); gameInterval = null; }
+    gameInterval = setInterval(() => {
+      const g = ui.game;
+      if (!g || g.type !== 'vsonline' || g.done || g.searching || (g.room && g.room.status === 'waiting') || g.picked !== null) return;
+      g.qTimeLeft = Math.max(0, (g.qTimeLeft || 0) - 1);
+      const tEl = document.getElementById('vs-q-time-lbl');
+      const bEl = document.getElementById('vs-q-time-bar');
+      if (tEl) tEl.textContent = `⏱️ ${g.qTimeLeft}d`;
+      if (bEl) {
+        const pct = Math.min(100, (g.qTimeLeft / (g.qTimeMax || 20)) * 100);
+        bEl.style.width = `${pct}%`;
+        bEl.className = 'game-timer-bar-fill' + (g.qTimeLeft <= 6 ? ' danger' : '');
+      }
+      if (g.qTimeLeft <= 0) {
+        answerVsOnlineQ(-1);
+      }
+    }, 1000);
+  }
+
+  function startVsAiRivalLoop() {
+    if (vsAiInterval) { clearInterval(vsAiInterval); vsAiInterval = null; }
+    vsAiInterval = setInterval(() => {
+      const g = ui.game;
+      if (!g || g.type !== 'vsonline' || !g.isAiMatch || !g.room || g.searching) {
+        if (vsAiInterval) { clearInterval(vsAiInterval); vsAiInterval = null; }
+        return;
+      }
+      const totalQ = (g.qList || []).length || 8;
+      if (g.room.guest_done) {
+        clearInterval(vsAiInterval); vsAiInterval = null;
+        if (g.done && !g.rewardClaimed) { finalizeVsOnlineResult(); render(true); }
+        return;
+      }
+      // Rival jawab sesuai tingkat Rank Tier (Perunggu santai -> Mythic tajam!)
+      const chance = g.done ? 0.92 : ((g.rival && g.rival.paceChance) || 0.45);
+      if (Math.random() < chance) {
+        const hit = Math.random() < ((g.rival && g.rival.accuracy) || 0.65);
+        const pts = hit ? 20 : (Math.random() < 0.25 ? 12 : 0);
+        g.room.guest_progress = Math.min(totalQ, (g.room.guest_progress || 0) + 1);
+        g.room.guest_score = (g.room.guest_score || 0) + pts;
+        g.room.guest_sec = Math.max(1, Math.round((Date.now() - g.startedAt) / 1000));
+        if (g.room.guest_progress >= totalQ) {
+          g.room.guest_done = true;
+          g.room.status = 'finished';
+        }
+        if (g.done && g.room.guest_done && !g.rewardClaimed) {
+          finalizeVsOnlineResult();
+        }
+        render();
+      }
+    }, 1800);
+  }
+
+  function engageAiRivalNow() {
+    const g = ui.game;
+    if (!g || g.type !== 'vsonline' || !g.searching) return;
+    if (vsPollInterval) { clearInterval(vsPollInterval); vsPollInterval = null; }
+    if (vsMatchTimeout) { clearTimeout(vsMatchTimeout); vsMatchTimeout = null; }
+    const prof = Storage.getActiveProfile();
+    const rival = generateRandomRival(g.mode, getProfileRankPoints(prof));
+    g.searching = false;
+    g.isAiMatch = true;
+    g.rival = rival;
+    g.startedAt = Date.now();
+    g.qTimeLeft = g.qTimeMax;
+    g.room = {
+      room_code: g.roomCode || ('RND-' + Math.floor(1000 + Math.random() * 8999)),
+      category: `${(g.mode || 'classic').toUpperCase()}:${g.cat || 'ALL'}`,
+      status: 'playing',
+      host_name: prof.name,
+      host_avatar: getProfileAvatar(prof),
+      host_score: 0,
+      host_progress: 0,
+      host_done: false,
+      host_sec: 0,
+      guest_name: rival.name,
+      guest_avatar: rival.avatar,
+      guest_score: 0,
+      guest_progress: 0,
+      guest_done: false,
+      guest_sec: 0
+    };
+    FX.play('levelup');
+    showToast(`⚔️ Lawan ditemukan: ${rival.name} (${rival.tier.emoji} ${rival.tier.name})!`);
+    startVsQuestionTimer();
+    startVsAiRivalLoop();
+    render(true);
+  }
+
+  function startVsPolling() {
+    if (vsPollInterval) { clearInterval(vsPollInterval); vsPollInterval = null; }
+    vsPollInterval = setInterval(async () => {
+      const g = ui.game;
+      if (!g || g.type !== 'vsonline' || g.isAiMatch || !g.roomCode || !Cloud) {
+        if (vsPollInterval) { clearInterval(vsPollInterval); vsPollInterval = null; }
+        return;
+      }
+      const fresh = await Cloud.fetchVsRoom(g.roomCode);
+      if (!fresh) return;
+      const wasWaiting = (g.room && g.room.status === 'waiting') || g.searching;
+      g.room = fresh;
+      if (wasWaiting && fresh.status === 'playing') {
+        g.searching = false;
+        if (vsMatchTimeout) { clearTimeout(vsMatchTimeout); vsMatchTimeout = null; }
+        g.startedAt = Date.now();
+        g.qTimeLeft = g.qTimeMax;
+        FX.play('levelup');
+        showToast(`⚔️ ${fresh.guest_name || 'Lawan'} bergabung! Duel VS Online DIMULAI!`);
+        startVsQuestionTimer();
+      }
+      if (g.done && fresh.host_done && fresh.guest_done && !g.rewardClaimed) {
+        finalizeVsOnlineResult();
+      }
+      render();
+    }, 2000);
+  }
+
+  function finalizeVsOnlineResult() {
+    const g = ui.game;
+    if (!g || g.type !== 'vsonline' || !g.room || g.rewardClaimed) return;
+    g.rewardClaimed = true;
+    const isHost = g.role === 'host';
+    const myS = isHost ? g.room.host_score : g.room.guest_score;
+    const opS = isHost ? g.room.guest_score : g.room.host_score;
+    const myT = isHost ? g.room.host_sec : g.room.guest_sec;
+    const opT = isHost ? g.room.guest_sec : g.room.host_sec;
+    const draw = myS === opS && myT === opT;
+    const won = !draw && (myS > opS || (myS === opS && myT < opT));
+    g.wonOnline = won;
+    g.drawOnline = draw;
+
+    const isRanked = g.mode === 'ranked';
+    const coinRew = isRanked ? (won ? 180 : draw ? 80 : 45) : (won ? 110 : draw ? 65 : 40);
+    const xpRew = isRanked ? (won ? 100 : draw ? 50 : 30) : (won ? 70 : draw ? 45 : 25);
+    const rpDelta = isRanked ? (won ? 25 : draw ? 8 : -15) : 0;
+    g.coinReward = coinRew;
+    g.xpReward = xpRew;
+    g.rpDelta = rpDelta;
+
+    let rankedUp = false;
+    Storage.mutateActiveProfile(p => {
+      const oldTier = getRankTier(getProfileRankPoints(p));
+      p.coins = getProfileCoins(p) + coinRew;
+      p.xp = (p.xp || 0) + xpRew;
+      if (won) p.onlineWins = (p.onlineWins || 0) + 1;
+      if (isRanked) {
+        p.rankPoints = Math.max(0, getProfileRankPoints(p) + rpDelta);
+        if (won) p.rankedWins = (p.rankedWins || 0) + 1;
+        else if (!draw) p.rankedLosses = (p.rankedLosses || 0) + 1;
+        const newTier = getRankTier(p.rankPoints);
+        if (newTier.min > oldTier.min) rankedUp = true;
+      }
+      if (Extras) {
+        Extras.addDailyQuestProgress(p, 'dq_game', 1);
+        Extras.addDailyQuestProgress(p, 'dq_quiz', (g.qList || []).length);
+      }
+      if (Expansion) {
+        Expansion.addSeasonXp(p, won ? (isRanked ? 60 : 40) : 22);
+      }
+      if (Avatar && Avatar.claimNewAchievementCoins) Avatar.claimNewAchievementCoins(p);
+    });
+    if (Cloud && ui.squadData && ui.squadData.mySquad && ui.squadData.mySquad.id) {
+      Cloud.addSquadPoints(ui.squadData.mySquad.id, won ? 20 : 8).catch(() => {});
+    }
+    g.rankedUp = rankedUp;
+    FX.play(rankedUp ? 'levelup' : won ? 'win' : 'correct');
+    if (won || rankedUp) FX.confetti(rankedUp ? 64 : 48);
+  }
+
+  async function startRandomVsMatch(mode, cat) {
+    const prof = Storage.getActiveProfile();
+    const m = mode === 'ranked' ? 'ranked' : 'classic';
+    const c = cat || 'ALL';
+    const modeTag = `${m.toUpperCase()}:${c}`;
+    const qList = buildRandomVsDeck(m, c);
+    const qIds = qList.map(q => q.id);
+    const qTimeMax = m === 'ranked' ? 20 : 25;
+
+    stopGameTimers();
+    ui.vsBusy = true; ui.vsErr = ''; render();
+
+    const sess = Cloud && Cloud.getSession ? Cloud.getSession() : null;
+    const onlineReady = Cloud && Cloud.isConfigured() && Cloud.isOnline() && sess && sess.userId;
+
+    // 1. Jika Online & Login, cari dulu pemain asli yang sedang menunggu di mode & kategori sama!
+    if (onlineReady && Cloud.findRandomVsRoom) {
+      const waitingRoom = await Cloud.findRandomVsRoom(modeTag);
+      if (waitingRoom && waitingRoom.room_code) {
+        const joined = await Cloud.joinVsRoom(waitingRoom.room_code, prof);
+        if (joined && joined.ok) {
+          ui.vsBusy = false;
+          ui.modal = null;
+          ui.tab = 'arcade';
+          const guestDeck = buildRandomVsDeck(m, c, joined.room.question_ids);
+          ui.game = {
+            type: 'vsonline',
+            mode: m,
+            cat: c,
+            isRandomMatch: true,
+            isAiMatch: false,
+            searching: false,
+            role: joined.role || 'guest',
+            roomCode: joined.room.room_code,
+            room: joined.room,
+            qList: guestDeck,
+            qIds: guestDeck.map(q => q.id),
+            idx: 0,
+            score: 0,
+            correct: 0,
+            picked: null,
+            lastMood: 'idle',
+            qTimeMax,
+            qTimeLeft: qTimeMax,
+            startedAt: Date.now(),
+            elapsedSec: 0,
+            done: false,
+            rewardClaimed: false,
+            wonOnline: false,
+            drawOnline: false
+          };
+          FX.play('levelup');
+          showToast(`⚔️ Ketemu pemain online: ${joined.room.host_name || 'Lawan'}!`);
+          startVsPolling();
+          startVsQuestionTimer();
+          render(true);
+          return;
+        }
+      }
+      // 2. Belum ada yang menunggu → buat room matchmaking terbuka 4 detik, lalu fallback ke Lawan Rival Acak!
+      const created = await Cloud.createVsRoom(prof, modeTag, qIds);
+      ui.vsBusy = false;
+      ui.modal = null;
+      ui.tab = 'arcade';
+      ui.game = {
+        type: 'vsonline',
+        mode: m,
+        cat: c,
+        isRandomMatch: true,
+        isAiMatch: false,
+        searching: true,
+        role: 'host',
+        roomCode: created && created.ok ? created.room.room_code : ('RND-' + Math.floor(1000 + Math.random() * 8999)),
+        room: created && created.ok ? created.room : { status: 'waiting' },
+        qList,
+        qIds,
+        idx: 0,
+        score: 0,
+        correct: 0,
+        picked: null,
+        lastMood: 'idle',
+        qTimeMax,
+        qTimeLeft: qTimeMax,
+        startedAt: Date.now(),
+        elapsedSec: 0,
+        done: false,
+        rewardClaimed: false,
+        wonOnline: false,
+        drawOnline: false
+      };
+      FX.play('tap');
+      if (created && created.ok) startVsPolling();
+      vsMatchTimeout = setTimeout(() => engageAiRivalNow(), 4200);
+      render(true);
+      return;
+    }
+
+    // 3. Jika Offline / Mode Tamu → animasi radar 1.6 detik lalu langsung tanding lawan Rival Acak!
+    ui.vsBusy = false;
+    ui.modal = null;
+    ui.tab = 'arcade';
+    ui.game = {
+      type: 'vsonline',
+      mode: m,
+      cat: c,
+      isRandomMatch: true,
+      isAiMatch: true,
+      searching: true,
+      role: 'host',
+      roomCode: 'RND-' + Math.floor(1000 + Math.random() * 8999),
+      room: { status: 'waiting' },
+      qList,
+      qIds,
+      idx: 0,
+      score: 0,
+      correct: 0,
+      picked: null,
+      lastMood: 'idle',
+      qTimeMax,
+      qTimeLeft: qTimeMax,
+      startedAt: Date.now(),
+      elapsedSec: 0,
+      done: false,
+      rewardClaimed: false,
+      wonOnline: false,
+      drawOnline: false
+    };
+    FX.play('tap');
+    vsMatchTimeout = setTimeout(() => engageAiRivalNow(), 1600);
+    render(true);
+  }
+
+  async function hostVsOnlineGame(cat, mode) {
+    if (!Cloud) return;
+    const prof = Storage.getActiveProfile();
+    const m = mode === 'ranked' ? 'ranked' : 'classic';
+    const c = cat || 'ALL';
+    const modeTag = `${m.toUpperCase()}:${c}`;
+    const qList = buildRandomVsDeck(m, c);
+    const qIds = qList.map(q => q.id);
+    const qTimeMax = m === 'ranked' ? 20 : 25;
+    ui.vsBusy = true; ui.vsErr = ''; render();
+    const res = await Cloud.createVsRoom(prof, modeTag, qIds);
+    ui.vsBusy = false;
+    if (!res.ok) {
+      ui.vsErr = res.error || 'Gagal membuat Room VS Online.';
+      FX.play('wrong');
+      render();
+      return;
+    }
+    stopGameTimers();
+    ui.modal = null;
+    ui.tab = 'arcade';
+    ui.game = {
+      type: 'vsonline',
+      mode: m,
+      cat: c,
+      isRandomMatch: false,
+      isAiMatch: false,
+      searching: false,
+      role: 'host',
+      roomCode: res.room.room_code,
+      room: res.room,
+      qList,
+      qIds,
+      idx: 0,
+      score: 0,
+      correct: 0,
+      picked: null,
+      lastMood: 'idle',
+      qTimeMax,
+      qTimeLeft: qTimeMax,
+      startedAt: Date.now(),
+      elapsedSec: 0,
+      done: false,
+      rewardClaimed: false,
+      wonOnline: false,
+      drawOnline: false
+    };
+    FX.play('unlock');
+    startVsPolling();
+    render(true);
+  }
+
+  async function joinVsOnlineGame(roomCode) {
+    if (!Cloud) return;
+    const prof = Storage.getActiveProfile();
+    ui.vsBusy = true; ui.vsErr = ''; render();
+    const res = await Cloud.joinVsRoom(roomCode, prof);
+    ui.vsBusy = false;
+    if (!res.ok) {
+      ui.vsErr = res.error || 'Gagal gabung Room VS Online.';
+      FX.play('wrong');
+      render();
+      return;
+    }
+    stopGameTimers();
+    ui.modal = null;
+    ui.tab = 'arcade';
+    const rawCat = String(res.room.category || 'CLASSIC:ALL');
+    const parts = rawCat.includes(':') ? rawCat.split(':') : ['CLASSIC', rawCat];
+    const m = parts[0].toLowerCase() === 'ranked' ? 'ranked' : 'classic';
+    const c = parts[1] || 'ALL';
+    const qTimeMax = m === 'ranked' ? 20 : 25;
+    // Soal & opsi A/B/C/D/E diacak berbeda untuk Guest agar tidak sama posisinya dengan Host!
+    const qList = buildRandomVsDeck(m, c, res.room.question_ids);
+    ui.game = {
+      type: 'vsonline',
+      mode: m,
+      cat: c,
+      isRandomMatch: false,
+      isAiMatch: false,
+      searching: false,
+      role: res.role || 'guest',
+      roomCode: res.room.room_code,
+      room: res.room,
+      qList: qList.length ? qList : buildRandomVsDeck(m, c),
+      qIds: qList.map(q => q.id),
+      idx: 0,
+      score: 0,
+      correct: 0,
+      picked: null,
+      lastMood: 'idle',
+      qTimeMax,
+      qTimeLeft: qTimeMax,
+      startedAt: Date.now(),
+      elapsedSec: 0,
+      done: false,
+      rewardClaimed: false,
+      wonOnline: false,
+      drawOnline: false
+    };
+    FX.play('levelup');
+    startVsPolling();
+    startVsQuestionTimer();
+    render(true);
+  }
+
+  function answerVsOnlineQ(optIdx) {
+    const g = ui.game;
+    if (!g || g.type !== 'vsonline' || g.done || g.picked !== null) return;
+    const q = (g.qList && g.qList[g.idx]) || QUESTION_MAP[g.qIds[g.idx]];
+    if (!q) return;
+    g.picked = optIdx;
+    let pts = 0;
+    let ok = false;
+    if (optIdx >= 0) {
+      if (q.category === 'TKP') {
+        pts = ((q.scores && q.scores[optIdx]) || 0) * 4;
+        ok = pts >= 16;
+      } else {
+        ok = optIdx === q.answer;
+        pts = ok ? 20 : 0;
+      }
+    }
+    g.score += pts;
+    g.lastMood = ok ? 'happy' : 'hurt';
+    if (ok) { g.correct++; FX.play('correct'); FX.floatBadge(`+${pts} ⚔️`, '#4ade80'); }
+    else { FX.play('wrong'); if (optIdx < 0) FX.floatBadge('⏰ Waktu Habis!', '#f87171'); }
+    if (Expansion) {
+      Storage.mutateActiveProfile(pr => Expansion.recordWrongQuestion(pr, q.id, ok));
+    }
+
+    const nextProg = g.idx + 1;
+    const isLast = nextProg >= (g.qList ? g.qList.length : g.qIds.length);
+    const secNow = Math.max(1, Math.round((Date.now() - g.startedAt) / 1000));
+
+    if (g.isAiMatch && g.room) {
+      g.room.host_score = g.score;
+      g.room.host_progress = nextProg;
+      g.room.host_done = isLast;
+      g.room.host_sec = secNow;
+    } else if (Cloud) {
+      Cloud.updateVsProgress(g.roomCode, g.score, nextProg, isLast, secNow).then(rm => {
+        if (rm && ui.game && ui.game.type === 'vsonline') {
+          ui.game.room = rm;
+          if (ui.game.done && rm.host_done && rm.guest_done && !ui.game.rewardClaimed) {
+            finalizeVsOnlineResult();
+            render();
+          }
+        }
+      });
+    }
+    render();
+
+    gameNextTimeout = setTimeout(() => {
+      if (!ui.game || ui.game.type !== 'vsonline') return;
+      if (!isLast) {
+        ui.game.idx++;
+        ui.game.picked = null;
+        ui.game.lastMood = 'idle';
+        ui.game.qTimeLeft = ui.game.qTimeMax || 20;
+        render();
+      } else {
+        ui.game.done = true;
+        ui.game.elapsedSec = secNow;
+        if (ui.game.room && ui.game.room.host_done && ui.game.room.guest_done && !ui.game.rewardClaimed) {
+          finalizeVsOnlineResult();
+        }
+        render(true);
+      }
+    }, 650);
+  }
+
+  // ==================== GAME 12: SURVIVAL TAHAN BANTING SKD (3 NYAWA + 3 LIFELINE!) ====================
+  function pickSurvivalQuestion(roundNum, usedIds) {
+    const diffTarget = roundNum <= 3 ? 'pemula' : roundNum <= 8 ? 'medium' : 'hard';
+    const used = new Set(usedIds || []);
+    let pool = ALL_QUESTIONS.filter(q => !used.has(q.id) && (q.difficulty || 'medium') === diffTarget);
+    if (!pool.length) pool = ALL_QUESTIONS.filter(q => !used.has(q.id));
+    if (!pool.length) pool = ALL_QUESTIONS.slice();
+    const raw = pool[Math.floor(Math.random() * pool.length)];
+    return shuffleQuestionOptions(raw);
+  }
+
+  function startSurvivalGame() {
+    stopGameTimers();
+    const firstQ = pickSurvivalQuestion(1, []);
+    ui.tab = 'arcade';
+    ui.modal = null;
+    ui.game = {
+      type: 'survival',
+      round: 1,
+      lives: 3,
+      score: 0,
+      streak: 0,
+      maxStreak: 0,
+      answered: 0,
+      usedIds: [firstQ.id],
+      q: firstQ,
+      picked: null,
+      eliminated: [],
+      hintShown: false,
+      lifelines: { fifty: 1, hint: 1, skip: 1 },
+      over: false,
+      newRecord: false
+    };
+    FX.play('unlock');
+    render(true);
+  }
+
+  function useSurvivalLifeline(kind) {
+    const g = ui.game;
+    if (!g || g.type !== 'survival' || g.over || g.picked !== null) return;
+    const costs = { fifty: 40, hint: 35, skip: 50 };
+    const freeLeft = (g.lifelines && g.lifelines[kind]) || 0;
+    if (freeLeft <= 0) {
+      const prof = Storage.getActiveProfile();
+      const coins = getProfileCoins(prof);
+      if (coins < costs[kind]) {
+        FX.play('wrong');
+        showToast(`🪙 Koin belum cukup (${costs[kind]} 🪙) untuk lifeline ekstra!`);
+        return;
+      }
+      Storage.mutateActiveProfile(p => { p.coins = getProfileCoins(p) - costs[kind]; });
+    } else {
+      g.lifelines[kind]--;
+    }
+
+    if (kind === 'fifty') {
+      const q = g.q;
+      const wrongIdxs = [];
+      q.options.forEach((_, idx) => {
+        if (q.category === 'TKP') {
+          if ((q.scores && q.scores[idx]) < 4) wrongIdxs.push(idx);
+        } else if (idx !== q.answer) {
+          wrongIdxs.push(idx);
+        }
+      });
+      g.eliminated = MiniGames.shuffle(wrongIdxs).slice(0, 2);
+      FX.play('flip');
+      showToast('✂️ 50:50 aktif — 2 opsi jebakan dihapus!');
+      render();
+    } else if (kind === 'hint') {
+      g.hintShown = true;
+      FX.play('flip');
+      showToast('⚡ Trik Cara Cepat dibuka!');
+      render();
+    } else if (kind === 'skip') {
+      FX.play('tap');
+      g.round++;
+      const nextQ = pickSurvivalQuestion(g.round, g.usedIds);
+      g.usedIds.push(nextQ.id);
+      g.q = nextQ;
+      g.eliminated = [];
+      g.hintShown = false;
+      showToast('⏭️ Soal dilewati tanpa kehilangan nyawa!');
+      render();
+    }
+  }
+
+  function answerSurvivalQ(optIdx) {
+    const g = ui.game;
+    if (!g || g.type !== 'survival' || g.over || g.picked !== null) return;
+    const q = g.q;
+    g.picked = optIdx;
+    g.answered++;
+    let ok = false;
+    if (q.category === 'TKP') {
+      ok = ((q.scores && q.scores[optIdx]) || 0) >= 4;
+    } else {
+      ok = optIdx === q.answer;
+    }
+    if (Expansion) {
+      Storage.mutateActiveProfile(pr => Expansion.recordWrongQuestion(pr, q.id, ok));
+    }
+    if (ok) {
+      g.streak++;
+      g.maxStreak = Math.max(g.maxStreak, g.streak);
+      const mult = g.streak >= 8 ? 3 : g.streak >= 4 ? 2 : 1;
+      const pts = (q.difficulty === 'hard' ? 30 : q.difficulty === 'medium' ? 20 : 15) * mult;
+      g.score += pts;
+      FX.play('correct');
+      FX.floatBadge(`+${pts} 🔥`, '#4ade80');
+    } else {
+      g.streak = 0;
+      g.lives = Math.max(0, g.lives - 1);
+      FX.play('wrong');
+      FX.floatBadge('💔 -1 Nyawa', '#f87171');
+    }
+    render();
+
+    gameNextTimeout = setTimeout(() => {
+      if (!ui.game || ui.game.type !== 'survival') return;
+      if (ui.game.lives <= 0) {
+        ui.game.over = true;
+        ui.game.newRecord = saveGameHighScore('survival', ui.game.score, ui.game.answered);
+        if (ui.game.newRecord) { FX.play('win'); FX.confetti(40); }
+        render(true);
+      } else {
+        ui.game.round++;
+        const nextQ = pickSurvivalQuestion(ui.game.round, ui.game.usedIds);
+        ui.game.usedIds.push(nextQ.id);
+        ui.game.q = nextQ;
+        ui.game.picked = null;
+        ui.game.eliminated = [];
+        ui.game.hintShown = false;
+        render();
+      }
+    }, 800);
+  }
+
+  // ==================== GAME 13: BERKEBUN & TANAM BUNGA SKD (DAPAT BUNGA LANGKA UNTUK KOTA!) ====================
+  function startGardeningGame() {
+    stopGameTimers();
+    ui.modal = null;
+    ui.tab = 'arcade';
+    ui.game = {
+      type: 'gardening',
+      phase: 'plant', // 'plant' | 'question' | 'bloom'
+      useFertilizer: false,
+      streak: 0,
+      harvested: 0,
+      score: 0,
+      q: null,
+      picked: null,
+      bloomedFlower: null,
+      lastResultOk: false,
+      usedIds: []
+    };
+    FX.play('tap');
+    render(true);
+  }
+
+  function plantGardeningSeed(useFert) {
+    const g = ui.game;
+    if (!g || g.type !== 'gardening') return;
+    if (useFert) {
+      const prof = Storage.getActiveProfile();
+      if (getProfileCoins(prof) < 35) {
+        FX.play('wrong');
+        showToast('🪙 Koin belum cukup untuk Pupuk Ajaib (35 🪙)!');
+        return;
+      }
+      Storage.mutateActiveProfile(p => { p.coins = getProfileCoins(p) - 35; });
+    }
+    g.useFertilizer = !!useFert;
+    const used = new Set(g.usedIds || []);
+    let pool = ALL_QUESTIONS.filter(q => !used.has(q.id));
+    if (!pool.length) pool = ALL_QUESTIONS.slice();
+    const raw = pool[Math.floor(Math.random() * pool.length)];
+    g.usedIds.push(raw.id);
+    g.q = shuffleQuestionOptions(raw);
+    g.picked = null;
+    g.phase = 'question';
+    FX.play('tap');
+    render(true);
+  }
+
+  function answerGardeningQ(optIdx) {
+    const g = ui.game;
+    if (!g || g.type !== 'gardening' || g.phase !== 'question' || g.picked !== null) return;
+    const q = g.q;
+    g.picked = optIdx;
+    let ok = false;
+    if (q.category === 'TKP') ok = ((q.scores && q.scores[optIdx]) || 0) >= 4;
+    else ok = optIdx === q.answer;
+
+    if (Expansion) Storage.mutateActiveProfile(pr => Expansion.recordWrongQuestion(pr, q.id, ok));
+
+    if (ok) {
+      g.streak++;
+      g.harvested++;
+      const tier = g.useFertilizer ? (g.streak >= 2 ? 'perfect' : 'good') : (g.streak >= 3 ? 'good' : 'normal');
+      const fl = Town ? Town.rollFlowerFromGarden(tier) : { id: 'fl_daisy', name: 'Aster Kuning', emoji: '🌼', rarity: 'Biasa', sellPrice: 35, bonusCoin: 8 };
+      g.bloomedFlower = fl;
+      g.lastResultOk = true;
+      const pts = fl.rarity === 'Mythic' ? 120 : fl.rarity === 'Epik' ? 75 : fl.rarity === 'Langka' ? 45 : 25;
+      g.score += pts;
+      Storage.mutateActiveProfile(p => {
+        if (!p.flowerBag) p.flowerBag = {};
+        if (!p.flowerDex) p.flowerDex = {};
+        p.flowerBag[fl.id] = (p.flowerBag[fl.id] || 0) + 1;
+        p.flowerDex[fl.id] = (p.flowerDex[fl.id] || 0) + 1;
+        p.coins = getProfileCoins(p) + fl.bonusCoin;
+        p.xp = (p.xp || 0) + 20;
+        if (Expansion) Expansion.addSeasonXp(p, 18);
+        if (!p.highScores) p.highScores = {};
+        if (g.score > (p.highScores.gardening || 0)) p.highScores.gardening = g.score;
+      });
+      FX.play(fl.rarity === 'Mythic' || fl.rarity === 'Epik' ? 'levelup' : 'win');
+      FX.confetti(fl.rarity === 'Mythic' ? 54 : 26);
+    } else {
+      g.streak = 0;
+      g.bloomedFlower = null;
+      g.lastResultOk = false;
+      FX.play('wrong');
+    }
+    render();
+    gameNextTimeout = setTimeout(() => {
+      if (!ui.game || ui.game.type !== 'gardening') return;
+      ui.game.phase = 'bloom';
+      render(true);
+    }, 700);
+  }
+
   function renderArcadeTab(state, prof) {
     if (ui.game) return renderActiveGame(prof);
 
@@ -3481,6 +4925,24 @@
     }).sort((a, b) => b.total - a.total);
 
     const allCards = [
+      {
+        id: 'vsonline', action: 'open-vs-hub', cls: 'arcade-vs-live', cats: ['ALL', 'FUN', 'TWK', 'TIU', 'TKP'],
+        emoji: '⚔️', title: 'VS Online 1v1 (Ranked & Classic)', isNew: true,
+        desc: 'Random Matchmaking Ranked (8 Tier Rank!) & Classic, plus Room Teman! Soal & opsi A–E diacak unik!',
+        tag: `🏆 ${prof.onlineWins || 0} Menang • Ranked & Classic`
+      },
+      {
+        id: 'survival', action: 'start-game-survival', cls: 'arcade-survival', cats: ['ALL', 'FUN', 'TWK', 'TIU', 'TKP'],
+        emoji: '🔥', title: 'Survival Tahan Banting SKD', isNew: true,
+        desc: '3 Nyawa ❤️❤️❤️ dari Pemula → Hard HOTS! Pakai 3 Lifeline (50:50, Intip Cara Cepat, Skip) & kejar rekor terjauh!',
+        tag: '3 Nyawa + 3 Lifeline • Anti-Bosan'
+      },
+      {
+        id: 'gardening', action: 'start-game-gardening', cls: 'arcade-garden', cats: ['ALL', 'FUN', 'TWK', 'TIU', 'TKP'],
+        emoji: '🌱', title: 'Berkebun Bunga SKD (12 Flora)', isNew: true,
+        desc: 'Tanam & siram bibit lewat soal SKD untuk panen 12 bunga langka (termasuk Anggrek Cesil & Rafflesia Mythic) untuk halaman rumah Kotamu!',
+        tag: `🌷 ${Object.keys(prof.flowerDex || {}).length}/12 Flora • Untuk Halaman Rumah`
+      },
       {
         id: 'fishing', action: 'start-game-fishing', cls: 'arcade-ocean', cats: ['ALL', 'FUN', 'TWK', 'TIU', 'TKP'],
         emoji: '🎣', title: 'Mancing RPG 4 Pulau', isNew: true,
@@ -3548,8 +5010,8 @@
     return `
       <div class="hero-greeting" style="margin-bottom:14px">
         <h1>
-          Latih refleks SKD lewat <span class="hl-pill hl-peach">10 Mini Games</span>
-          & raih <span class="hl-pill hl-lavender">Kostum & Aura 3D</span>!
+          Latih refleks SKD lewat <span class="hl-pill hl-peach">13 Mini Games</span>
+          & raih <span class="hl-pill hl-lavender">Kostum & Bunga Kota</span>!
         </h1>
       </div>
 
@@ -3557,8 +5019,8 @@
 
       <div class="tab-pills" style="margin-bottom:14px">
         ${[
-          ['ALL', '🎮 Semua (10)'],
-          ['FUN', '🎣 Mancing, Tambang & RPG'],
+          ['ALL', '🎮 Semua (13)'],
+          ['FUN', '⚔️ VS, Mancing & Tambang'],
           ['TWK', '🏛️ TWK'],
           ['TIU', '🧠 TIU'],
           ['TKP', '🤝 TKP']
@@ -3686,8 +5148,390 @@
       boss: 'start-game-boss',
       logic: 'start-game-logic',
       fishing: 'start-game-fishing',
-      mining: 'start-game-mining'
+      mining: 'start-game-mining',
+      survival: 'start-game-survival',
+      gardening: 'start-game-gardening'
     };
+
+    if (g.type === 'gardening' && Town) {
+      const letters = ['A', 'B', 'C', 'D', 'E'];
+      const myCoins = getProfileCoins(prof);
+      const dexCnt = Object.keys(prof.flowerDex || {}).length;
+      const bagTotal = Object.values(prof.flowerBag || {}).reduce((a, b) => a + (b || 0), 0);
+      return `
+        <div class="app-narrow" style="max-width:640px">
+          <div class="game-hud">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <span class="hud-pill" style="background:rgba(34,197,94,.24);color:#86efac">🌱 Kebun Bunga</span>
+              <span class="hud-pill">🌷 ${dexCnt}/12 Flora</span>
+              <span class="hud-pill" style="color:#fde047">🪙 ${myCoins}</span>
+              ${g.streak >= 2 ? `<span class="hud-pill" style="background:rgba(250,204,21,.22);color:#fef08a">🔥 ${g.streak}× Panen</span>` : ''}
+            </div>
+            <div style="display:flex;gap:6px">
+              <button class="btn-accent" style="padding:7px 11px;font-size:.76rem" data-action="open-town">🏙️ Ke Kota</button>
+              <button class="btn-soft-dark" data-action="exit-game">Keluar</button>
+            </div>
+          </div>
+
+          <div class="garden-stage-3d">
+            <div style="display:flex;align-items:center;justify-content:center;gap:14px">
+              ${Avatar ? Avatar.renderAvatarSVG(getProfileAvatar(prof), { size: 94, pose: g.phase === 'bloom' && g.lastResultOk ? 'happy' : 'idle', facing: 'right' }) : ''}
+              <div style="text-align:center">
+                <div style="font-size:3.2rem;line-height:1;filter:drop-shadow(0 8px 14px rgba(0,0,0,.4))">
+                  ${g.phase === 'plant' ? '🪴' : g.phase === 'question' ? '🌱💧' : g.bloomedFlower ? g.bloomedFlower.emoji : '🥀'}
+                </div>
+                <div style="font-size:.74rem;font-weight:900;color:#fef9c3;margin-top:4px">
+                  ${g.phase === 'plant' ? 'Pilih Cara Tanam!' : g.phase === 'question' ? 'Jawab Soal untuk Menyiram!' : g.bloomedFlower ? `${g.bloomedFlower.name} (${g.bloomedFlower.rarity})!` : 'Bibit Layu — Coba Lagi!'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          ${g.phase === 'plant' ? `
+            <div class="dark-panel" style="text-align:center;margin-top:12px">
+              <h3 style="font-family:var(--font-serif);font-size:1.28rem;margin-bottom:6px">🌱 Tanam Bibit Bunga SKD</h3>
+              <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:14px">
+                Jawab 1 soal SKD untuk menyiram & memanen bunga! Bunga hasil panen masuk ke <strong>Tas Bunga (${bagTotal})</strong> dan bisa langsung kamu <strong>tanam di halaman rumahmu di Kota</strong> atau dijual!
+              </p>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+                <button class="btn-white" style="flex-direction:column;padding:13px 10px;gap:3px" data-action="garden-plant" data-fert="0">
+                  <span style="font-size:1.3rem">🌱</span>
+                  <strong>Tanam Biasa</strong>
+                  <span style="font-size:.7rem;opacity:.8">Gratis • Peluang Biasa–Langka</span>
+                </button>
+                <button class="btn-accent" style="flex-direction:column;padding:13px 10px;gap:3px" data-action="garden-plant" data-fert="1">
+                  <span style="font-size:1.3rem">✨</span>
+                  <strong>Pupuk Ajaib (35 🪙)</strong>
+                  <span style="font-size:.7rem;opacity:.92">Peluang Epik & Mythic! 👑</span>
+                </button>
+              </div>
+            </div>
+          ` : g.phase === 'question' && g.q ? `
+            <div class="q-card" style="margin-top:12px">
+              <div class="q-meta-row">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <span class="cat-badge cat-${g.q.category}">${g.q.category} • ${esc(g.q.subtopic)}</span>
+                  ${renderDiffBadge(g.q.difficulty)}
+                </div>
+                <span style="font-size:.71rem;color:#15803d;font-weight:800">💧 Jawab Benar = Panen!</span>
+              </div>
+              <div class="q-text" style="font-size:.98rem">${esc(g.q.question)}</div>
+              ${g.q.figureSvg ? g.q.figureSvg : ''}
+              <div class="options-list">
+                ${g.q.options.map((opt, idx) => {
+                  let cls = 'opt-btn';
+                  if (g.picked !== null) {
+                    if (g.q.category === 'TKP') {
+                      if (g.q.scores[idx] === 5) cls += ' correct';
+                      else if (idx === g.picked && g.q.scores[idx] < 4) cls += ' wrong';
+                    } else {
+                      if (idx === g.q.answer) cls += ' correct';
+                      else if (idx === g.picked) cls += ' wrong';
+                    }
+                  }
+                  return `<button class="${cls}" ${g.picked !== null ? 'disabled' : ''} data-action="ans-gardening" data-idx="${idx}">
+                    <span class="opt-letter">${letters[idx]}</span>
+                    <span>${esc(opt)}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : `
+            <div class="dark-panel" style="text-align:center;margin-top:12px">
+              ${g.bloomedFlower ? `
+                <span class="hl-pill hl-green" style="margin-bottom:6px">✨ PANEN BERHASIL • ${esc(g.bloomedFlower.rarity.toUpperCase())}</span>
+                <h3 style="font-family:var(--font-serif);font-size:1.4rem;margin-bottom:4px">${g.bloomedFlower.emoji} ${esc(g.bloomedFlower.name)}</h3>
+                <p style="font-size:.81rem;color:#fde047;font-weight:800;margin-bottom:12px">+1 masuk Tas Bunga • +${g.bloomedFlower.bonusCoin} 🪙 & +20 XP!</p>
+              ` : `
+                <h3 style="font-family:var(--font-serif);font-size:1.3rem;margin-bottom:4px">🥀 Yah, Bibitnya Layu!</h3>
+                <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:12px">Jawaban kurang tepat — coba tanam lagi pasti mekar!</p>
+              `}
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+                <button class="btn-accent" data-action="garden-next">🌱 Tanam Lagi</button>
+                <button class="btn-white" data-action="open-town-garden">🏡 Tanam di Halaman Rumah</button>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    if (g.type === 'survival') {
+      const letters = ['A', 'B', 'C', 'D', 'E'];
+      if (g.over) {
+        return `
+          <div class="app-narrow" style="max-width:580px">
+            <div class="dark-panel" style="text-align:center">
+              <div style="font-size:3rem;margin-bottom:4px">🔥</div>
+              <span class="hl-pill hl-peach" style="margin-bottom:8px">SURVIVAL TAHAN BANTING SELESAI</span>
+              <h2 style="font-family:var(--font-serif);font-size:1.7rem;margin-bottom:4px">Skor Akhir: ${g.score}</h2>
+              <p style="font-size:.82rem;color:var(--text-muted);margin-bottom:12px">
+                Bertahan sampai <strong>Ronde ${g.round}</strong> • Combo Terpanjang <strong>${g.maxStreak}×</strong> ${g.newRecord ? '• 🏆 REKOR BARU!' : ''}
+              </p>
+              ${g.rewardEarned ? `<div style="margin-bottom:14px;font-size:.83rem;color:#fde047;font-weight:800">🎁 Hadiah: +${g.rewardEarned.coins} 🪙 & +${g.rewardEarned.xp} XP & Season XP!</div>` : ''}
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+                <button class="btn-accent" data-action="start-game-survival">🔥 Main Survival Lagi</button>
+                <button class="btn-soft-dark" data-action="exit-game">Kembali ke Arcade</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      const q = g.q;
+      const hearts = '❤️'.repeat(g.lives) + '🖤'.repeat(3 - g.lives);
+      const ll = g.lifelines || { fifty: 0, hint: 0, skip: 0 };
+      const hintTxt = q.fastTip || (CPNS.Tiered ? CPNS.Tiered.buildQuestionSteps(q).fastSteps[0] : 'Fokus pada kata kunci inti soal & eliminasi opsi ekstrem.');
+      return `
+        <div class="app-narrow" style="max-width:650px">
+          <div class="game-hud">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <span class="hud-pill" style="background:rgba(249,115,22,.24);color:#fdba74">🔥 Ronde ${g.round}</span>
+              <span class="hud-pill">${hearts}</span>
+              <span class="hud-pill" style="color:#fde047">⭐ ${g.score}</span>
+              ${g.streak >= 2 ? `<span class="hud-pill" style="background:rgba(34,197,94,.22);color:#86efac">⚡ ${g.streak}× Combo</span>` : ''}
+            </div>
+            <button class="btn-soft-dark" data-action="exit-game">Keluar</button>
+          </div>
+
+          <div class="survival-lifeline-bar">
+            <button class="lifeline-btn" ${g.picked !== null || g.eliminated.length > 0 ? 'disabled' : ''} data-action="surv-lifeline" data-kind="fifty">
+              ✂️ 50:50 <span>${ll.fifty > 0 ? 'Gratis' : '40 🪙'}</span>
+            </button>
+            <button class="lifeline-btn" ${g.picked !== null || g.hintShown ? 'disabled' : ''} data-action="surv-lifeline" data-kind="hint">
+              ⚡ Cara Cepat <span>${ll.hint > 0 ? 'Gratis' : '35 🪙'}</span>
+            </button>
+            <button class="lifeline-btn" ${g.picked !== null ? 'disabled' : ''} data-action="surv-lifeline" data-kind="skip">
+              ⏭️ Skip <span>${ll.skip > 0 ? 'Gratis' : '50 🪙'}</span>
+            </button>
+          </div>
+
+          ${g.hintShown ? `<div class="fast-track-box" style="margin-bottom:10px;padding:10px 12px"><div class="fast-track-title">⚡ INTIP CARA CEPAT</div><div style="font-size:.82rem;color:#fef9c3">${esc(hintTxt)}</div></div>` : ''}
+
+          <div class="q-card">
+            <div class="q-meta-row">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="cat-badge cat-${q.category}">${q.category} • ${esc(q.subtopic)}</span>
+                ${renderDiffBadge(q.difficulty)}
+              </div>
+              <span style="font-size:.71rem;color:#6d28d9;font-weight:800">🔀 Opsi A–E Diacak</span>
+            </div>
+            <div class="q-text" style="font-size:.98rem">${esc(q.question)}</div>
+            ${q.figureSvg ? q.figureSvg : ''}
+            <div class="options-list">
+              ${q.options.map((opt, idx) => {
+                const isElim = g.eliminated.includes(idx);
+                let cls = 'opt-btn';
+                if (isElim) cls += ' elim-opt';
+                if (g.picked !== null) {
+                  if (q.category === 'TKP') {
+                    if (q.scores[idx] === 5) cls += ' correct';
+                    else if (idx === g.picked && q.scores[idx] < 4) cls += ' wrong';
+                  } else {
+                    if (idx === q.answer) cls += ' correct';
+                    else if (idx === g.picked) cls += ' wrong';
+                  }
+                }
+                return `<button class="${cls}" ${g.picked !== null || isElim ? 'disabled' : ''} data-action="ans-survival" data-idx="${idx}">
+                  <span class="opt-letter">${letters[idx]}</span>
+                  <span>${esc(opt)}</span>
+                </button>`;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (g.type === 'vsonline') {
+      const rm = g.room || {};
+      const isHost = g.role === 'host';
+      const myAv = getProfileAvatar(prof);
+      const myTier = getRankTier(getProfileRankPoints(prof));
+      const isRanked = g.mode === 'ranked';
+      const modeBadge = isRanked ? '🏆 RANKED' : '🎮 CLASSIC';
+      const opName = isHost ? (rm.guest_name || 'Menunggu Lawan...') : (rm.host_name || 'Host');
+      const opAv = isHost ? rm.guest_avatar : rm.host_avatar;
+      const opTierLabel = g.rival && g.rival.tier ? `${g.rival.tier.emoji} ${g.rival.tier.name}` : (isRanked ? '🏆 Rival Ranked' : '🎮 Rival Classic');
+      const myScoreLive = Math.max(g.score, isHost ? (rm.host_score || 0) : (rm.guest_score || 0));
+      const opScoreLive = isHost ? (rm.guest_score || 0) : (rm.host_score || 0);
+      const myProg = isHost ? Math.max(g.idx + (g.done ? 1 : 0), rm.host_progress || 0) : Math.max(g.idx + (g.done ? 1 : 0), rm.guest_progress || 0);
+      const opProg = isHost ? (rm.guest_progress || 0) : (rm.host_progress || 0);
+      const opDone = isHost ? !!rm.guest_done : !!rm.host_done;
+      const totalQ = (g.qList && g.qList.length) || g.qIds.length || 8;
+      const letters = ['A', 'B', 'C', 'D', 'E'];
+
+      // Radar Matchmaking Random VS!
+      if (g.searching) {
+        return `
+          <div class="app-narrow" style="max-width:600px">
+            <div class="game-hud">
+              <span class="hud-pill" style="background:${isRanked ? 'rgba(250,204,21,.22);color:#fde047' : 'rgba(56,189,248,.22);color:#7dd3fc'}">${modeBadge} • 🎲 Matchmaking</span>
+              <button class="btn-soft-dark" data-action="exit-game">Batal</button>
+            </div>
+            <div class="dark-panel" style="text-align:center;padding:24px 16px">
+              <div class="vs-radar-wrap">
+                <div class="vs-radar-ring"></div>
+                <div class="vs-radar-ring r2"></div>
+                <div style="position:relative;z-index:2">${Avatar ? Avatar.renderAvatarSVG(myAv, { size: 92, pose: 'battle', facing: 'right' }) : '⚔️'}</div>
+              </div>
+              <h3 style="font-family:var(--font-serif);font-size:1.35rem;margin-top:10px;margin-bottom:4px">🔍 Mencari Lawan Acak...</h3>
+              <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:12px">
+                Mode <strong>${modeBadge}</strong> (${esc(g.cat || 'ALL')}) • <strong>${totalQ} Soal</strong> & opsi <strong>A–E diacak unik</strong>!
+              </p>
+              <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap">
+                <span class="hl-pill hl-lavender">${myTier.emoji} ${myTier.name} (${myTier.rp} RP)</span>
+                <button class="btn-accent" style="padding:7px 14px;font-size:.78rem" data-action="vs-match-now">⚡ Mulai Lawan Sekarang</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (rm.status === 'waiting') {
+        return `
+          <div class="app-narrow" style="max-width:600px">
+            <div class="game-hud">
+              <span class="hud-pill">⚔️ Lobby ${modeBadge} 1v1</span>
+              <button class="btn-soft-dark" data-action="exit-game">Batal</button>
+            </div>
+            <div class="dark-panel" style="text-align:center">
+              <div class="vs-live-stage" style="margin-bottom:14px">
+                <div class="vs-fighter-col">
+                  ${Avatar ? Avatar.renderAvatarSVG(myAv, { size: 96, pose: 'battle', facing: 'right' }) : ''}
+                  <div style="font-weight:800;font-size:.86rem;margin-top:4px">${esc(prof.name)}</div>
+                  <span style="font-size:.7rem;color:#86efac;font-weight:800">✅ SIAP TEMPUR</span>
+                </div>
+                <div class="arena-vs-orb" style="margin-bottom:0">VS</div>
+                <div class="vs-fighter-col">
+                  <div style="width:92px;height:124px;border-radius:18px;border:2px dashed rgba(255,255,255,.32);display:flex;align-items:center;justify-content:center;font-size:2.4rem">⏳</div>
+                  <div style="font-weight:800;font-size:.86rem;margin-top:4px;color:#a1a1aa">Menunggu Lawan...</div>
+                  <span style="font-size:.7rem;color:#fde047">Auto-refresh 2 detik</span>
+                </div>
+              </div>
+              <div style="font-size:.78rem;color:var(--text-muted);margin-bottom:4px">Bagikan Kode Room ini ke temanmu:</div>
+              <div class="vs-room-code-big">${esc(g.roomCode)}</div>
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px">
+                <button class="btn-white" data-action="vs-copy-room">📋 Salin Kode Room</button>
+                <button class="btn-accent" data-action="vs-share-wa">📤 Undang Teman via WA</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (g.done) {
+        const bothDone = !!rm.host_done && !!rm.guest_done;
+        const rpSign = (g.rpDelta || 0) >= 0 ? `+${g.rpDelta || 0}` : `${g.rpDelta}`;
+        return `
+          <div class="app-narrow" style="max-width:600px">
+            <div class="dark-panel" style="text-align:center">
+              <div style="margin-bottom:4px"><span class="hl-pill ${isRanked ? 'hl-peach' : 'hl-lavender'}">${modeBadge} • ${g.isAiMatch ? '🎲 Random Match' : '🔴 Live 1v1'}</span></div>
+              <div style="font-size:2.8rem;margin-bottom:4px">${!bothDone ? '⏳' : g.rankedUp ? '👑' : g.wonOnline ? '🏆' : g.drawOnline ? '🤝' : '🔥'}</div>
+              <h2 style="font-family:var(--font-serif);font-size:1.5rem;margin-bottom:6px">
+                ${!bothDone ? 'Menunggu Lawan Menyelesaikan Soal...' : g.rankedUp ? 'NAIK RANK! KEMENANGAN EPIK! 🎉' : g.wonOnline ? 'KAMU MENANG VS 1v1! 🎉' : g.drawOnline ? 'SERI SANGAT KETAT!' : 'Lawan Menang Tipis — Rematch!'}
+              </h2>
+              <div class="vs-live-stage" style="margin:12px 0">
+                <div class="vs-fighter-col">
+                  ${Avatar ? Avatar.renderAvatarSVG(myAv, { size: 90, pose: g.wonOnline ? 'happy' : 'idle', facing: 'right' }) : ''}
+                  <div style="font-weight:800;font-size:.86rem">${esc(prof.name)}</div>
+                  <div style="font-size:.69rem;color:${myTier.color};font-weight:800">${myTier.emoji} ${myTier.name}</div>
+                  <div style="font-family:var(--font-serif);font-size:1.6rem;font-weight:900;color:#4ade80">${myScoreLive}</div>
+                  <div style="font-size:.72rem;color:#d4d4d8">⏱️ ${g.elapsedSec}d • ${g.correct}/${totalQ} benar</div>
+                </div>
+                <div class="arena-vs-orb" style="margin-bottom:0">VS</div>
+                <div class="vs-fighter-col">
+                  ${Avatar && opAv ? Avatar.renderAvatarSVG(opAv, { size: 90, pose: (!bothDone ? 'battle' : !g.wonOnline ? 'happy' : 'hurt'), facing: 'left' }) : '<div style="font-size:3rem">🧑‍🎓</div>'}
+                  <div style="font-weight:800;font-size:.86rem">${esc(opName)}</div>
+                  <div style="font-size:.69rem;color:#c4b5fd;font-weight:800">${opTierLabel}</div>
+                  <div style="font-family:var(--font-serif);font-size:1.6rem;font-weight:900;color:#fde047">${opScoreLive}</div>
+                  <div style="font-size:.72rem;color:#d4d4d8">${opDone ? '✅ Selesai' : `⚡ Soal ${opProg}/${totalQ}...`}</div>
+                </div>
+              </div>
+              ${bothDone ? `
+                <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+                  <span class="hl-pill hl-lavender" style="color:#fde047">🪙 +${g.coinReward || 50} Koin & +${g.xpReward || 35} XP</span>
+                  ${isRanked ? `<span class="hl-pill ${(g.rpDelta || 0) >= 0 ? 'hl-green' : 'hl-peach'}" style="font-weight:900">🏆 ${rpSign} RP (Total: ${myTier.rp} RP)</span>` : `<span class="hl-pill hl-green">🎮 Mode Classic (RP Aman)</span>`}
+                </div>
+              ` : ''}
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+                <button class="btn-accent" data-action="vs-random-rematch">🎲 Cari Lawan Acak Lagi</button>
+                <button class="btn-soft-dark" data-action="open-vs-hub">⚙️ Ganti Mode</button>
+                <button class="btn-soft-dark" data-action="exit-game">Arcade</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const q = (g.qList && g.qList[g.idx]) || QUESTION_MAP[g.qIds[g.idx]];
+      const qTimeMax = g.qTimeMax || 20;
+      const qTimeLeft = typeof g.qTimeLeft === 'number' ? g.qTimeLeft : qTimeMax;
+      return `
+        <div class="app-narrow" style="max-width:660px">
+          <div class="game-hud">
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+              <span class="hud-pill" style="background:${isRanked ? 'rgba(250,204,21,.24);color:#fde047' : 'rgba(56,189,248,.22);color:#7dd3fc'}">${modeBadge}</span>
+              <span class="hud-pill">Soal ${g.idx + 1}/${totalQ}</span>
+              <span class="hud-pill" id="vs-q-time-lbl" style="${qTimeLeft <= 6 ? 'background:rgba(239,68,68,.3);color:#fca5a5' : ''}">⏱️ ${qTimeLeft}d</span>
+            </div>
+            <button class="btn-soft-dark" data-action="exit-game">Keluar</button>
+          </div>
+          <div class="game-timer-bar" style="margin-bottom:10px"><div id="vs-q-time-bar" class="game-timer-bar-fill ${qTimeLeft <= 6 ? 'danger' : ''}" style="width:${Math.min(100, (qTimeLeft / qTimeMax) * 100)}%"></div></div>
+
+          <!-- PANGGUNG VS LIVE: 2 KARAKTER BOLD-INK BERHADAPAN! -->
+          <div class="vs-live-stage">
+            <div class="vs-fighter-col">
+              ${Avatar ? Avatar.renderAvatarSVG(myAv, { size: 84, pose: g.lastMood === 'happy' ? 'happy' : g.lastMood === 'hurt' ? 'hurt' : 'battle', facing: 'right' }) : ''}
+              <div style="font-weight:800;font-size:.82rem">${esc(prof.name)}</div>
+              <div style="font-size:.66rem;color:${myTier.color};font-weight:800">${myTier.emoji} ${myTier.name}</div>
+              <div style="font-size:1.15rem;font-weight:900;color:#4ade80">${myScoreLive} pts</div>
+              <div class="vs-prog-mini"><div style="width:${Math.round((myProg / totalQ) * 100)}%;background:#4ade80"></div></div>
+            </div>
+            <div style="text-align:center">
+              <div class="arena-vs-orb" style="margin:0 auto 4px">VS</div>
+              <div style="font-size:.64rem;color:#fde047;font-weight:900">${g.isAiMatch ? 'RANDOM VS' : 'LIVE SYNC'}</div>
+            </div>
+            <div class="vs-fighter-col">
+              ${Avatar && opAv ? Avatar.renderAvatarSVG(opAv, { size: 84, pose: 'battle', facing: 'left' }) : '<div style="font-size:2.6rem">🧑‍🎓</div>'}
+              <div style="font-weight:800;font-size:.82rem">${esc(opName)}</div>
+              <div style="font-size:.66rem;color:#c4b5fd;font-weight:800">${opTierLabel}</div>
+              <div style="font-size:1.15rem;font-weight:900;color:#fde047">${opScoreLive} pts</div>
+              <div class="vs-prog-mini"><div style="width:${Math.round((opProg / totalQ) * 100)}%;background:#fde047"></div></div>
+            </div>
+          </div>
+
+          <div class="q-card" style="margin-top:12px">
+            <div class="q-meta-row">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="cat-badge cat-${q.category}">${q.category} • ${esc(q.subtopic)}</span>
+                ${renderDiffBadge(q.difficulty)}
+              </div>
+              <span style="font-size:.71rem;color:#6d28d9;font-weight:800">🔀 Soal & A–E Diacak</span>
+            </div>
+            <div class="q-text" style="font-size:.98rem">${esc(q.question)}</div>
+            ${q.figureSvg ? q.figureSvg : ''}
+            <div class="options-list">
+              ${q.options.map((opt, idx) => {
+                let cls = 'opt-btn';
+                if (g.picked !== null) {
+                  if (q.category === 'TKP') {
+                    if (q.scores[idx] === 5) cls += ' correct';
+                    else if (idx === g.picked && q.scores[idx] < 4) cls += ' wrong';
+                  } else {
+                    if (idx === q.answer) cls += ' correct';
+                    else if (idx === g.picked) cls += ' wrong';
+                  }
+                }
+                return `<button class="${cls}" ${g.picked !== null ? 'disabled' : ''} data-action="ans-vsonline" data-idx="${idx}">
+                  <span class="opt-letter">${letters[idx]}</span>
+                  <span>${esc(opt)}</span>
+                </button>`;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
 
     if (g.type === 'duel') {
       if (g.over) {
@@ -5368,6 +7212,924 @@
   function renderModals(state, prof) {
     if (!ui.modal) return '';
 
+    if (ui.modal === 'account' && Cloud) {
+      const sess = Cloud.getSession ? Cloud.getSession() : null;
+      const cloudReady = Cloud.isConfigured();
+      const onlineNow = Cloud.isOnline();
+      const myAv = getProfileAvatar(prof);
+      const syncLabel = sess && sess.lastSyncAt
+        ? new Date(sess.lastSyncAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+        : 'Baru saja';
+
+      if (sess) {
+        return `<div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-sheet" style="max-width:520px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <h3 style="font-family:var(--font-serif);font-size:1.35rem">🛡️ Akun Aman CPNS Master</h3>
+              <button class="icon-circle-btn" style="width:34px;height:34px" data-action="close-modal">✕</button>
+            </div>
+
+            <div class="account-profile-card">
+              ${Avatar ? Avatar.renderAvatarSVG(myAv, { portrait: true, size: 62 }) : ''}
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <strong style="font-size:1rem;color:#ffffff">${esc(prof.name)}</strong>
+                  <span class="account-status-pill is-cloud">🛡️ ${sess.provider === 'google' ? 'Google Auth' : 'Supabase Auth'}</span>
+                </div>
+                <div style="font-size:.75rem;color:#c4b5fd;margin-top:2px">${esc(sess.email || sess.username)}</div>
+                <div style="font-size:.72rem;color:#fde047;font-weight:800;margin-top:3px">Kode Teman: ${esc(sess.friendCode || prof.friendCode || 'CPNS-USER')} • 🪙 ${getProfileCoins(prof)}</div>
+                <div style="font-size:.69rem;color:#a1a1aa;margin-top:2px">Cloud Sync: ${esc(syncLabel)} (Terkunci Strict RLS)</div>
+              </div>
+            </div>
+
+            ${ui.accountErr ? `<div class="account-alert-err">${esc(ui.accountErr)}</div>` : ''}
+            ${ui.accountInfo ? `<div class="account-alert-ok">${esc(ui.accountInfo)}</div>` : ''}
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+              <button class="btn-accent" style="justify-content:center;font-size:.79rem" ${ui.accountBusy ? 'disabled' : ''} data-action="acc-sync-now">
+                ${ui.accountBusy ? '⏳ Menyimpan...' : '☁️ Simpan ke Cloud'}
+              </button>
+              <button class="btn-white" style="justify-content:center;font-size:.79rem" ${ui.accountBusy ? 'disabled' : ''} data-action="acc-pull-now">
+                🔄 Muat dari Cloud
+              </button>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+              <button class="btn-soft-dark" style="justify-content:center;font-size:.79rem;color:#c4b5fd" data-action="open-friends">👥 Tambah & Daftar Teman</button>
+              <button class="btn-soft-dark" style="justify-content:center;font-size:.79rem;color:#fde047" data-action="open-vs-hub">⚔️ Main VS Online 1v1</button>
+            </div>
+
+            <div style="background:#16161b;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:12px;margin-bottom:12px">
+              <div style="font-weight:800;font-size:.82rem;color:#fde047;margin-bottom:4px">🔑 Cadangan Ekstra Offline (Kunci AKUN26 & JSON)</div>
+              <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:6px">
+                <button class="btn-white" style="flex:1;justify-content:center;font-size:.75rem" data-action="acc-copy-key">📋 Salin AKUN26</button>
+                <button class="btn-accent" style="flex:1;justify-content:center;font-size:.75rem" data-action="acc-wa-key">📤 Simpan ke WA</button>
+                <button class="btn-soft-dark" style="flex:1;justify-content:center;font-size:.75rem" data-action="export-json">💾 File JSON</button>
+              </div>
+            </div>
+
+            <button class="btn-soft-dark" style="width:100%;justify-content:center;color:#fca5a5;border-color:rgba(244,63,94,.35)" data-action="acc-logout">🚪 Keluar (Logout Aman)</button>
+          </div>
+        </div>`;
+      }
+
+      const tab = ui.accountTab || 'register';
+      return `<div class="modal-backdrop" data-action="close-modal">
+        <div class="modal-sheet" style="max-width:520px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <h3 style="font-family:var(--font-serif);font-size:1.35rem">🛡️ Akun Aman (Anti-Hack & Anti-Hilang)</h3>
+            <button class="icon-circle-btn" style="width:34px;height:34px" data-action="close-modal">✕</button>
+          </div>
+          <p style="font-size:.78rem;color:var(--text-muted);margin-bottom:11px;line-height:1.45">
+            Dilindungi <strong>Supabase Auth (bcrypt + JWT)</strong> & <strong>Strict RLS</strong>: orang lain tidak bisa mengakses/meretas datamu! Buka juga fitur <strong>👥 Tambah Teman</strong> & <strong>⚔️ VS Online 1v1</strong>!
+          </p>
+
+          <button class="google-auth-btn" data-action="acc-google">
+            <span style="font-size:1.1rem">🔵</span>
+            <span>Masuk Cepat dengan Google (1 Klik • Paling Aman)</span>
+          </button>
+
+          <div class="tab-pills" style="margin-bottom:11px">
+            <button class="tab-pill ${tab === 'register' ? 'active' : ''}" data-action="acc-tab" data-tab="register">✨ Daftar Email</button>
+            <button class="tab-pill ${tab === 'login' ? 'active' : ''}" data-action="acc-tab" data-tab="login">🔑 Masuk Email</button>
+            <button class="tab-pill ${tab === 'recover' ? 'active' : ''}" data-action="acc-tab" data-tab="recover">🛟 Kode Offline</button>
+          </div>
+
+          ${ui.accountErr ? `<div class="account-alert-err">${esc(ui.accountErr)}</div>` : ''}
+          ${ui.accountInfo ? `<div class="account-alert-ok">${esc(ui.accountInfo)}</div>` : ''}
+
+          ${tab === 'register' ? `
+            <div style="background:#16161b;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:13px;margin-bottom:12px">
+              <div style="font-size:.74rem;color:#86efac;font-weight:700;margin-bottom:8px">✅ Koin & progresmu sekarang (🪙 ${getProfileCoins(prof)}) otomatis tersimpan ke akun barumu!</div>
+              <label style="font-size:.74rem;font-weight:700;color:#d4d4d8;display:block">Nama Panggilan (tampil di Teman & VS)</label>
+              <input id="acc-reg-name" class="input-field" style="margin-bottom:8px" value="${esc(prof.name)}" placeholder="Nama panggilanmu..." />
+              <label style="font-size:.74rem;font-weight:700;color:#d4d4d8;display:block">Email Aktif (tidak dipublikasikan ke orang lain!)</label>
+              <input id="acc-reg-email" type="email" class="input-field" style="margin-bottom:8px" placeholder="contoh: nama@gmail.com" autocomplete="email" />
+              <label style="font-size:.74rem;font-weight:700;color:#d4d4d8;display:block">Password (minimal 6 karakter)</label>
+              <input id="acc-reg-pass" type="password" class="input-field" style="margin-bottom:8px" placeholder="Buat password kuat..." autocomplete="new-password" />
+              <label style="font-size:.74rem;font-weight:700;color:#d4d4d8;display:block">Ulangi Password</label>
+              <input id="acc-reg-pass2" type="password" class="input-field" style="margin-bottom:11px" placeholder="Ketik ulang password..." autocomplete="new-password" />
+              <button class="btn-accent" style="width:100%;justify-content:center;padding:11px" ${ui.accountBusy ? 'disabled' : ''} data-action="acc-do-register">
+                ${ui.accountBusy ? '⏳ Mendaftarkan...' : '✨ Daftar Akun Aman Sekarang'}
+              </button>
+            </div>
+          ` : tab === 'login' ? `
+            <div style="background:#16161b;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:13px;margin-bottom:12px">
+              <label style="font-size:.74rem;font-weight:700;color:#d4d4d8;display:block">Email Akun</label>
+              <input id="acc-log-email" type="email" class="input-field" style="margin-bottom:9px" placeholder="contoh: nama@gmail.com" autocomplete="email" />
+              <label style="font-size:.74rem;font-weight:700;color:#d4d4d8;display:block">Password</label>
+              <input id="acc-log-pass" type="password" class="input-field" style="margin-bottom:11px" placeholder="Masukkan password akunmu..." autocomplete="current-password" />
+              <button class="btn-accent" style="width:100%;justify-content:center;padding:11px;margin-bottom:8px" ${ui.accountBusy ? 'disabled' : ''} data-action="acc-do-login">
+                ${ui.accountBusy ? '⏳ Memuat Akun...' : '🔑 Masuk & Muat Semua Dataku'}
+              </button>
+              <button class="btn-soft-dark" style="width:100%;justify-content:center;font-size:.76rem;color:#7dd3fc" data-action="acc-reset-pass">❓ Lupa Password? Kirim Link Reset ke Email</button>
+            </div>
+          ` : `
+            <div style="background:#16161b;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:13px;margin-bottom:12px">
+              <div style="font-size:.75rem;color:#d4d4d8;line-height:1.45;margin-bottom:8px">Mode Tanpa Server / Offline: Simpan atau tempel <strong>Kunci Pemulihan (AKUN26-...)</strong> untuk memindahkan semua koin, Set Cesil/Garuda, & progres ke HP baru!</div>
+              <div style="display:flex;gap:7px;margin-bottom:10px">
+                <button class="btn-white" style="flex:1;justify-content:center;font-size:.75rem" data-action="acc-copy-key">📋 Salin Kunciku</button>
+                <button class="btn-accent" style="flex:1;justify-content:center;font-size:.75rem" data-action="acc-wa-key">📤 Simpan ke WA</button>
+              </div>
+              <textarea id="acc-recover-in" rows="2" class="input-field" style="margin-bottom:9px;font-family:monospace;font-size:.78rem" placeholder="Tempel kode AKUN26-... di sini untuk pulihkan"></textarea>
+              <button class="btn-accent" style="width:100%;justify-content:center;padding:10px;margin-bottom:7px" data-action="acc-do-recover">🛟 Pulihkan Akun dari Kode</button>
+              <label class="btn-soft-dark" style="width:100%;justify-content:center;cursor:pointer;font-size:.76rem">
+                📂 Atau Impor File Backup (.json)
+                <input id="import-json-input" type="file" accept=".json" style="display:none" />
+              </label>
+            </div>
+          `}
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:9px 12px;font-size:.72rem">
+            <span style="color:${cloudReady && onlineNow ? '#86efac' : '#fde047'};font-weight:700">
+              ${cloudReady && onlineNow ? '☁️ Server Supabase Auth Aktif (Aman & Online!)' : '⚙️ Supabase Belum Dihubungkan (Atur 1× di Cloud)'}
+            </span>
+            <button class="btn-soft-dark" style="padding:5px 10px;font-size:.71rem" data-action="open-cloud">⚙️ Atur Cloud</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    if (ui.modal === 'friends' && Cloud) {
+      const sess = Cloud.getSession ? Cloud.getSession() : null;
+      const fData = ui.friendsData || { accepted: [], incoming: [], outgoing: [] };
+      const myCode = (sess && sess.friendCode) || prof.friendCode || 'LOGIN-DULU';
+      return `<div class="modal-backdrop" data-action="close-modal">
+        <div class="modal-sheet" style="max-width:540px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h3 style="font-family:var(--font-serif);font-size:1.35rem">👥 Tambah Teman & Sosial</h3>
+            <button class="icon-circle-btn" style="width:34px;height:34px" data-action="close-modal">✕</button>
+          </div>
+
+          ${!sess ? `
+            <div style="text-align:center;background:#16161b;border:1px solid rgba(244,114,182,.35);border-radius:20px;padding:18px;margin-bottom:12px">
+              <div style="font-size:2.4rem;margin-bottom:6px">🔐</div>
+              <div style="font-weight:800;font-size:.96rem;margin-bottom:6px">Login Akun Aman untuk Menambah Teman!</div>
+              <p style="font-size:.79rem;color:var(--text-muted);margin-bottom:12px">Setelah Login, kamu langsung dapat <strong>Kode Teman Unik (CPNS-XXXXX)</strong>, bisa add teman, lihat karakter & skor teman, dan duel <strong>⚔️ VS Online 1v1</strong>!</p>
+              <button class="btn-accent" style="width:100%;justify-content:center" data-action="open-account">🛡️ Daftar / Login Sekarang</button>
+            </div>
+          ` : `
+            <div class="account-profile-card" style="justify-content:space-between;flex-wrap:wrap">
+              <div>
+                <div style="font-size:.71rem;color:#c4b5fd;font-weight:800">KODE TEMANMU</div>
+                <div style="font-family:monospace;font-size:1.25rem;font-weight:900;color:#fde047;letter-spacing:.06em">${esc(myCode)}</div>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="btn-white" style="padding:7px 11px;font-size:.74rem" data-action="fr-copy-code">📋 Salin</button>
+                <button class="btn-accent" style="padding:7px 11px;font-size:.74rem" data-action="fr-share-code">📤 WA</button>
+                <button class="btn-soft-dark" style="padding:7px 10px;font-size:.74rem" data-action="fr-refresh">🔄</button>
+              </div>
+            </div>
+
+            <div style="background:#16161b;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:12px;margin-bottom:12px">
+              <div style="font-size:.78rem;font-weight:800;margin-bottom:6px">➕ Tambah Teman Baru (Kode Teman atau Nama)</div>
+              <div style="display:flex;gap:7px">
+                <input id="fr-add-input" class="input-field" style="margin-top:0;flex:1" placeholder="contoh: CPNS-7K4M9 atau nama teman" />
+                <button class="btn-accent" style="padding:9px 14px;font-size:.78rem;flex-shrink:0" data-action="fr-send-req">➕ Tambah</button>
+              </div>
+              ${ui.friendsMsg ? `<div style="font-size:.75rem;color:#fde047;margin-top:7px;font-weight:700">${esc(ui.friendsMsg)}</div>` : ''}
+            </div>
+
+            ${(ui.incomingCheers || []).length > 0 ? `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(135deg,rgba(250,204,21,.22),rgba(236,72,153,.2));border:1.5px solid rgba(250,204,21,.45);border-radius:16px;padding:10px 12px;margin-bottom:12px">
+                <div style="font-size:.78rem;color:#fef9c3;font-weight:800">
+                  ⚡ ${ui.incomingCheers.length} Teman kirim Energi Semangat!
+                </div>
+                <button class="btn-accent" style="padding:6px 11px;font-size:.74rem;flex-shrink:0" data-action="fr-claim-cheers">🎁 Klaim +${ui.incomingCheers.length * 15} 🪙</button>
+              </div>
+            ` : ''}
+
+            ${fData.incoming.length > 0 ? `
+              <div style="margin-bottom:12px">
+                <div style="font-size:.76rem;font-weight:800;color:#4ade80;margin-bottom:6px">📩 Permintaan Pertemanan Masuk (${fData.incoming.length})</div>
+                ${fData.incoming.map(item => `
+                  <div class="friend-row-card">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                      ${Avatar && item.profile.avatar_json ? `<span class="avatar-mini-badge" style="width:42px;height:42px">${Avatar.renderAvatarSVG(item.profile.avatar_json, { portrait: true, size: 42 })}</span>` : `<span class="avatar-dot">${esc(initials(item.profile.nickname))}</span>`}
+                      <div style="min-width:0">
+                        <div style="font-weight:800;font-size:.88rem">${esc(item.profile.nickname)}</div>
+                        <div style="font-size:.72rem;color:var(--text-muted)">${esc(item.profile.friend_code)} • Lv.${item.profile.rpg_level || 1}</div>
+                      </div>
+                    </div>
+                    <div style="display:flex;gap:6px">
+                      <button class="btn-accent" style="padding:6px 10px;font-size:.74rem" data-action="fr-accept" data-id="${item.friendshipId}">✅ Terima</button>
+                      <button class="btn-soft-dark" style="padding:6px 9px;font-size:.74rem;color:#fca5a5" data-action="fr-remove" data-id="${item.friendshipId}">✕</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <div style="font-size:.76rem;font-weight:800;color:#c4b5fd;margin-bottom:6px">🤝 Daftar Teman (${fData.accepted.length})</div>
+            ${ui.friendsLoading
+              ? `<div style="text-align:center;padding:16px;font-size:.8rem;color:var(--text-muted)">⏳ Memuat daftar teman...</div>`
+              : fData.accepted.length === 0
+                ? `<div style="text-align:center;padding:16px;background:rgba(255,255,255,.04);border-radius:16px;font-size:.8rem;color:var(--text-muted);margin-bottom:10px">Belum ada teman. Bagikan kode <strong>${esc(myCode)}</strong> ke temanmu atau tambahkan kodenya di atas!</div>`
+                : `<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">
+                    ${fData.accepted.map(item => `
+                      <div class="friend-row-card">
+                        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+                          ${Avatar && item.profile.avatar_json ? `<span class="avatar-mini-badge" style="width:46px;height:46px">${Avatar.renderAvatarSVG(item.profile.avatar_json, { portrait: true, size: 46 })}</span>` : `<span class="avatar-dot">${esc(initials(item.profile.nickname))}</span>`}
+                          <div style="min-width:0">
+                            <div style="font-weight:800;font-size:.9rem">${esc(item.profile.nickname)} <span style="font-size:.7rem;color:#fde047">Lv.${item.profile.rpg_level || 1}</span></div>
+                            <div style="font-size:.71rem;color:var(--text-muted)">Tryout: <strong>${item.profile.best_tryout || 0}</strong> • Arcade: <strong>${item.profile.arcade_total || 0}</strong> • ⚔️ ${item.profile.online_wins || 0} Win</div>
+                          </div>
+                        </div>
+                        <div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
+                          <button class="btn-soft-dark" style="padding:6px 8px;font-size:.72rem;color:#fde047" data-action="fr-cheer" data-uid="${item.profile.user_id}" data-name="${esc(item.profile.nickname)}" title="Kirim Energi Semangat (+15 Koin)">⚡</button>
+                          <button class="btn-soft-dark" style="padding:6px 8px;font-size:.72rem;color:#7dd3fc" data-action="open-dm-chat" data-uid="${item.profile.user_id}" data-name="${esc(item.profile.nickname)}" title="Chat DM Aman">💬</button>
+                          <button class="btn-soft-dark" style="padding:6px 8px;font-size:.72rem;color:#86efac" data-action="visit-friend-room" data-uid="${item.profile.user_id}" title="Kunjungi Kamar Belajar">🏡</button>
+                          <button class="btn-accent" style="padding:6px 9px;font-size:.72rem" data-action="open-vs-hub">⚔️</button>
+                          <button class="btn-soft-dark" style="padding:6px 7px;font-size:.7rem;color:#fca5a5" data-action="fr-remove" data-id="${item.friendshipId}" title="Hapus Teman">✕</button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>`}
+
+            ${fData.outgoing.length > 0 ? `<div style="font-size:.72rem;color:var(--text-muted)">⏳ Menunggu persetujuan: ${fData.outgoing.map(x => esc(x.profile.nickname)).join(', ')}</div>` : ''}
+          `}
+        </div>
+      </div>`;
+    }
+
+    if (ui.modal === 'vsHub') {
+      const sess = Cloud && Cloud.getSession ? Cloud.getSession() : null;
+      const cloudReady = Cloud && Cloud.isConfigured() && Cloud.isOnline();
+      const myTier = getRankTier(getProfileRankPoints(prof));
+      const mode = ui.vsMode || 'ranked';
+      const cat = ui.vsCat || 'ALL';
+      const rw = prof.rankedWins || 0;
+      const rl = prof.rankedLosses || 0;
+      return `<div class="modal-backdrop" data-action="close-modal">
+        <div class="modal-sheet" style="max-width:540px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h3 style="font-family:var(--font-serif);font-size:1.35rem">⚔️ Arena VS Soal CPNS</h3>
+            <button class="icon-circle-btn" style="width:34px;height:34px" data-action="close-modal">✕</button>
+          </div>
+
+          <!-- Kartu Tier Rank Pemain -->
+          <div class="vs-rank-banner">
+            <div style="font-size:2.1rem;line-height:1">${myTier.emoji}</div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                <strong style="font-size:.94rem;color:${myTier.color}">${myTier.name}</strong>
+                <span style="font-size:.76rem;font-weight:900;color:#fde047">${myTier.rp} RP</span>
+              </div>
+              <div class="prog-track" style="height:6px;margin:5px 0"><div class="prog-fill" style="width:${myTier.pct}%;background:linear-gradient(90deg,${myTier.color},#e879f9)"></div></div>
+              <div style="font-size:.7rem;color:#a1a1aa">Rekor Ranked: <strong style="color:#86efac">${rw} Menang</strong> • ${rl} Kalah • 🔀 Soal & Opsi A–E selalu diacak!</div>
+            </div>
+          </div>
+
+          ${ui.vsErr ? `<div class="account-alert-err">${esc(ui.vsErr)}</div>` : ''}
+
+          <!-- Pilih Kategori Mode: RANKED vs CLASSIC -->
+          <div class="prof-menu-group-lbl" style="margin-top:8px">1. Pilih Kategori Mode</div>
+          <div class="vs-mode-grid">
+            <button class="vs-mode-card ${mode === 'ranked' ? 'active ranked' : ''}" data-action="vs-set-mode" data-val="ranked">
+              <span style="font-size:1.45rem">🏆</span>
+              <strong>RANKED</strong>
+              <span class="vs-mode-sub">10 Soal (Med/Hard) • 20d/soal</span>
+              <span class="vs-mode-rew">+25 RP / -15 RP • 🪙 +180</span>
+            </button>
+            <button class="vs-mode-card ${mode === 'classic' ? 'active classic' : ''}" data-action="vs-set-mode" data-val="classic">
+              <span style="font-size:1.45rem">🎮</span>
+              <strong>CLASSIC</strong>
+              <span class="vs-mode-sub">8 Soal Santai • 25d/soal</span>
+              <span class="vs-mode-rew">Tanpa Turun RP • 🪙 +110</span>
+            </button>
+          </div>
+
+          <!-- Pilih Bidang Soal -->
+          <div class="prof-menu-group-lbl">2. Pilih Bidang Soal</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px">
+            ${[['ALL', '⚔️ Semua'], ['TWK', '🏛️ TWK'], ['TIU', '🧠 TIU'], ['TKP', '🤝 TKP']].map(([k, lbl]) => `
+              <button class="${cat === k ? 'btn-accent' : 'btn-soft-dark'}" style="justify-content:center;padding:8px 4px;font-size:.74rem" data-action="vs-set-cat" data-val="${k}">${lbl}</button>
+            `).join('')}
+          </div>
+
+          <!-- Tombol Utama: RANDOM VS MATCHMAKING (Bisa Online & Offline!) -->
+          <button class="btn-accent" style="width:100%;justify-content:center;padding:13px 14px;font-size:.92rem;margin-bottom:12px;box-shadow:0 8px 24px rgba(168,85,247,.38)" ${ui.vsBusy ? 'disabled' : ''} data-action="vs-random-start">
+            🎲 ${ui.vsBusy ? 'Menghubungkan...' : `Cari Lawan Acak (${mode === 'ranked' ? '🏆 Ranked' : '🎮 Classic'})`}
+          </button>
+
+          <!-- Main Khusus Bareng Teman (Room Kode) -->
+          <div style="background:#16161b;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:12px;margin-bottom:10px">
+            <div style="font-weight:800;font-size:.84rem;margin-bottom:7px">👥 Atau Main Bareng Teman (Room Kode)</div>
+            ${!sess || !cloudReady ? `
+              <div style="font-size:.74rem;color:#d4d4d8;margin-bottom:8px">Login Akun Aman untuk membuat Room Kode online bersama teman. (Mode <strong>🎲 Cari Lawan Acak</strong> di atas sudah langsung bisa dimainkan!)</div>
+              <div style="display:flex;gap:7px;flex-wrap:wrap">
+                <button class="btn-soft-dark" style="flex:1;justify-content:center;font-size:.76rem;color:#86efac" data-action="open-account">🛡️ Login Akun</button>
+                <button class="btn-soft-dark" style="flex:1;justify-content:center;font-size:.76rem" data-action="open-duel-hub">📲 Duel Kode WA</button>
+              </div>
+            ` : `
+              <div style="display:flex;gap:7px;margin-bottom:8px">
+                <button class="btn-white" style="flex:1;justify-content:center;font-size:.78rem" ${ui.vsBusy ? 'disabled' : ''} data-action="vs-create">🏠 Buat Room (${mode === 'ranked' ? 'Ranked' : 'Classic'})</button>
+              </div>
+              <div style="display:flex;gap:7px">
+                <input id="vs-join-code-in" class="input-field" style="margin-top:0;flex:1;text-transform:uppercase;font-family:monospace;font-weight:800" placeholder="Kode room misal VS-84K2" />
+                <button class="btn-soft-dark" style="padding:9px 13px;font-size:.78rem;flex-shrink:0;color:#fde047" ${ui.vsBusy ? 'disabled' : ''} data-action="vs-join">Gabung ⚔️</button>
+              </div>
+            `}
+          </div>
+        </div>
+      </div>`;
+    }
+
+    // ---- MODAL BARU 1: CPNS SEASON PASS (30 LEVEL GRATIS + BINGKAI FOTO!) ----
+    if (ui.modal === 'season' && Expansion) {
+      const sp = Expansion.getSeasonProgress(prof);
+      const ownedFrames = Array.isArray(prof.ownedFrames) && prof.ownedFrames.length ? prof.ownedFrames : ['none'];
+      const activeFrame = prof.activeFrame || 'none';
+      return `<div class="modal-backdrop" data-action="close-modal">
+        <div class="modal-sheet" style="max-width:560px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h3 style="font-family:var(--font-serif);font-size:1.32rem">🎟️ CPNS Season Pass</h3>
+            <button class="icon-circle-btn" style="width:34px;height:34px" data-action="close-modal">✕</button>
+          </div>
+          <div class="vs-rank-banner" style="margin-bottom:12px">
+            <div style="font-size:2.1rem">🎟️</div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                <strong style="font-size:.9rem;color:#fde047">${esc(Expansion.SEASON_INFO.title)}</strong>
+                <span class="hl-pill hl-lavender" style="font-size:.7rem">Lv.${sp.level} / 30</span>
+              </div>
+              <div class="prog-track" style="height:7px;margin:6px 0"><div class="prog-fill" style="width:${sp.pct}%;background:linear-gradient(90deg,#facc15,#ec4899,#a855f7)"></div></div>
+              <div style="font-size:.72rem;color:#d4d4d8">XP Season: <strong>${sp.inLevel}/${sp.need}</strong> • Main Tryout, Latihan, VS & Arcade otomatis naikkan Level!</div>
+            </div>
+          </div>
+
+          <div class="prof-menu-group-lbl">🖼️ Bingkai Foto Profilmu</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+            ${Expansion.PROFILE_FRAMES.map(fr => {
+              const owned = ownedFrames.includes(fr.id);
+              const isAct = activeFrame === fr.id;
+              return `<button class="pkg-pill ${isAct ? 'active' : ''}" style="${!owned ? 'opacity:.45' : ''}" data-action="equip-frame" data-id="${fr.id}">
+                ${fr.emoji} ${esc(fr.name)} ${isAct ? '✅' : !owned ? '🔒' : ''}
+              </button>`;
+            }).join('')}
+          </div>
+
+          <div class="prof-menu-group-lbl">🎁 Jalur Hadiah Gratis (Level 1–30)</div>
+          <div style="display:flex;flex-direction:column;gap:7px;max-height:330px;overflow-y:auto;padding-right:2px">
+            ${Expansion.SEASON_REWARDS.map(r => {
+              const unlocked = r.level <= sp.level;
+              const claimed = sp.claimed.includes(r.level);
+              return `
+                <div class="season-tier-row ${unlocked ? 'unlocked' : ''} ${claimed ? 'claimed' : ''}">
+                  <span class="season-lv-pill">Lv.${r.level}</span>
+                  <span style="font-size:1.2rem">${r.emoji}</span>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-weight:800;font-size:.82rem;color:#fff">${esc(r.label)}</div>
+                    <div style="font-size:.69rem;color:#a1a1aa">${r.type === 'frame' ? 'Bingkai Profil + ' + r.coins + ' 🪙' : 'Gratis Season 1'}</div>
+                  </div>
+                  ${claimed
+                    ? `<span style="font-size:.72rem;color:#86efac;font-weight:800">✅ Diklaim</span>`
+                    : unlocked
+                      ? `<button class="btn-accent" style="padding:6px 11px;font-size:.73rem" data-action="claim-season" data-lv="${r.level}">Klaim 🎁</button>`
+                      : `<span style="font-size:.72rem;color:#71717a;font-weight:700">🔒</span>`}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>`;
+    }
+
+    // ---- MODAL BARU 2: FULL-SCREEN TOP-DOWN WALKABLE BASECAMP! ----
+    if (ui.modal === 'basecamp' && Expansion) {
+      const visiting = ui.visitingRoom;
+      const targetProf = visiting ? visiting.prof : prof;
+      const bc = Expansion.getBasecamp(targetProf);
+      const theme = Expansion.ROOM_THEMES.find(t => t.id === bc.theme) || Expansion.ROOM_THEMES[0];
+      const myCoins = getProfileCoins(prof);
+      return `<div class="bc-fs-shell" id="bc-fs-shell">
+        <!-- Floating Top HUD -->
+        <div class="bc-hud-top">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+            <button class="bc-hud-btn" data-action="bc-exit">← Keluar</button>
+            <div class="bc-hud-title-box">
+              <div style="font-weight:900;font-size:.86rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                ${visiting ? `🚪 Kamar ${esc(visiting.ownerName)}` : `${theme.emoji} ${esc(theme.name)}`}
+              </div>
+              <div id="bc-zone-lbl" style="font-size:.69rem;color:#fde047;font-weight:800">📍 Ruang Utama Basecamp</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
+            ${Town ? (() => { const st = Town.getSimsStatus(prof); return `<span class="bc-hud-coin" style="border-color:rgba(134,239,172,.5);color:#bbf7d0" title="Status The Sims: Istirahat di Kasur atau Seduh Kopi untuk jaga Energi & Mood!">⚡${st.energy}% 😊${st.mood}%</span>`; })() : ''}
+            ${Town ? (() => { const tod = Town.getRealTimePhase(ui.worldTimeOverride); return `<button class="bc-hud-btn" style="border-color:rgba(192,132,252,.5);font-size:.73rem" data-action="cycle-world-time" title="Ikut Jam Dunia Nyata (klik untuk preview Pagi/Siang/Sore/Malam)">${tod.emoji} ${tod.isAuto ? tod.clockStr : tod.label}</button>`; })() : ''}
+            ${!visiting ? `<span class="bc-hud-coin">🪙 ${myCoins}</span>` : ''}
+            ${Town ? `<button class="bc-hud-btn" style="border-color:rgba(250,204,21,.5);color:#fde047" data-action="open-town">🏙️ Ke Kota</button>` : ''}
+            ${visiting
+              ? `<button class="bc-hud-btn accent" data-action="open-basecamp">🏡 Kamarku</button>`
+              : `<button class="bc-hud-btn accent" data-action="bc-toggle-shop">${ui.basecampShopOpen ? '✕ Tutup Toko' : '🛋️ Toko & Dekor'}</button>`}
+            <button class="bc-hud-btn" data-action="bc-fullscreen" title="Layar Penuh Browser">⛶</button>
+          </div>
+        </div>
+
+        <!-- Full-Screen Modular 3D Room Viewport (Tap/Klik Lantai untuk Jalan!) -->
+        <div class="bc-viewport" id="bc-viewport">
+          ${(Town ? Town.renderIsometricBasecampHTML : Expansion.renderBasecampWorldHTML)(targetProf, {
+            isVisitor: !!visiting,
+            ownerName: visiting ? visiting.ownerName : prof.name,
+            viewerName: prof.name,
+            viewerProf: prof,
+            x: bcWalk.x,
+            y: bcWalk.y,
+            timeOverride: ui.worldTimeOverride
+          })}
+        </div>
+
+        <!-- Proximity Interactive Prompt Pill (Bottom Center) -->
+        <button id="bc-interact-btn" class="bc-interact-pill" style="display:none" data-action="bc-interact"></button>
+
+        <!-- Virtual D-Pad (Bottom Left — Sentuh / Tahan untuk Jalan!) -->
+        <div class="bc-dpad" aria-label="Kontrol Jalan Basecamp">
+          <button class="bc-pad-btn up" data-bc-dir="up">▲</button>
+          <button class="bc-pad-btn left" data-bc-dir="left">◀</button>
+          <span class="bc-pad-mid">🚶</span>
+          <button class="bc-pad-btn right" data-bc-dir="right">▶</button>
+          <button class="bc-pad-btn down" data-bc-dir="down">▼</button>
+        </div>
+
+        <!-- Mini Controls Hint (Bottom Right) -->
+        <div class="bc-hint-pill">👆 Ketuk lantai / D-Pad / WASD untuk jalan</div>
+
+        <!-- Slide-Up Collapsible Decor, Theme & House Expansion Shop Drawer -->
+        ${!visiting && ui.basecampShopOpen ? (() => {
+          const tdRoom = Town ? Town.getTownData(prof) : { houseLevel: 1 };
+          return `
+          <div class="bc-shop-drawer">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="pkg-pill ${ui.basecampTab === 'items' ? 'active' : ''}" data-action="bc-tab" data-val="items">🪑 Item Kamar (${bc.items.length}/${Expansion.ROOM_ITEMS.length})</button>
+                ${Town ? `<button class="pkg-pill ${ui.basecampTab === 'house' ? 'active' : ''}" data-action="bc-tab" data-val="house">🏠 Perbesar Rumah (Lv.${tdRoom.houseLevel})</button>` : ''}
+                <button class="pkg-pill ${ui.basecampTab === 'themes' ? 'active' : ''}" data-action="bc-tab" data-val="themes">🎨 Tema Kamar</button>
+              </div>
+              <button class="icon-circle-btn" style="width:32px;height:32px" data-action="bc-toggle-shop">✕</button>
+            </div>
+            ${ui.basecampTab === 'house' && Town ? `
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;max-height:220px;overflow-y:auto">
+                ${Town.HOUSE_LEVELS.map(h => {
+                  const owned = tdRoom.houseLevel >= h.lv;
+                  const nextUp = h.lv === tdRoom.houseLevel + 1;
+                  return `<button class="bc-shop-card ${owned ? 'active' : ''}" data-action="town-upgrade-house" data-lv="${h.lv}">
+                    <img src="${Town.assetUrl('src/assets/house_' + h.lv + '.png')}" alt="${esc(h.name)}" style="height:50px;width:auto;object-fit:contain;margin-bottom:2px" />
+                    <strong style="font-size:.78rem;color:#fff">Lv.${h.lv} ${esc(h.name)}</strong>
+                    <span style="font-size:.66rem;color:#c4b5fd;font-weight:700">${esc(h.roomArea || '')}</span>
+                    <span style="font-size:.66rem;color:#a1a1aa;line-height:1.25">${esc(h.desc)}</span>
+                    <span style="font-size:.72rem;font-weight:900;color:${owned ? '#86efac' : nextUp ? '#fde047' : '#71717a'};margin-top:2px">
+                      ${owned ? '✅ Dimiliki' : nextUp ? `Perbesar 🪙 ${h.price.toLocaleString('id-ID')}` : `🔒 Lv.${h.lv - 1} dulu`}
+                    </span>
+                  </button>`;
+                }).join('')}
+              </div>
+            ` : ui.basecampTab === 'themes' ? `
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;max-height:220px;overflow-y:auto">
+                ${Expansion.ROOM_THEMES.map(t => {
+                  const owned = bc.ownedThemes.includes(t.id);
+                  const active = bc.theme === t.id;
+                  return `<button class="bc-shop-card ${active ? 'active' : ''}" data-action="bc-buy-theme" data-id="${t.id}">
+                    <div style="font-size:1.35rem">${t.emoji}</div>
+                    <strong style="font-size:.8rem;color:#fff">${esc(t.name)}</strong>
+                    <span style="font-size:.71rem;color:${active ? '#86efac' : owned ? '#c4b5fd' : '#fde047'};font-weight:800">${active ? '✅ Dipakai' : owned ? 'Pakai Tema' : `🪙 ${t.price}`}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+            ` : `
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(154px,1fr));gap:8px;max-height:240px;overflow-y:auto">
+                ${Expansion.ROOM_ITEMS.map(it => {
+                  const owned = bc.items.includes(it.id);
+                  const hidden = (bc.hiddenItems || []).includes(it.id);
+                  const lv = owned ? ((bc.itemLevels && bc.itemLevels[it.id]) || 1) : 0;
+                  const upCost = owned && lv < 3 && Expansion.getItemUpgradeCost ? Expansion.getItemUpgradeCost(it.price, lv) : 0;
+                  const stars = lv > 0 ? ('★'.repeat(lv) + '☆'.repeat(3 - lv)) : '';
+                  const needsLv2 = tdRoom.houseLevel < 2 && (it.id === 'coffee_bar' || it.id === 'gem_case');
+                  return `<div class="bc-shop-card ${owned && !hidden ? 'active' : ''}" style="cursor:default">
+                    ${it.sprite && Town ? `<img src="${Town.assetUrl('src/assets/' + it.sprite)}" alt="${esc(it.name)}" style="height:46px;width:auto;object-fit:contain;margin-bottom:2px;${hidden ? 'opacity:.45' : ''}" />` : `<div style="font-size:1.5rem">${it.emoji}</div>`}
+                    <strong style="font-size:.78rem;color:#fff">${esc(it.name)}</strong>
+                    ${stars ? `<span style="font-size:.69rem;color:#fde047;letter-spacing:1px">${stars} Lv.${lv}</span>` : ''}
+                    <span style="font-size:.65rem;color:${needsLv2 ? '#fdba74' : '#a1a1aa'};line-height:1.22">${needsLv2 ? '🏠 Muat mulai Rumah Lv.2+' : esc(it.desc)}</span>
+                    <div style="display:flex;gap:4px;width:100%;margin-top:4px">
+                      <button class="shop-action-chip ${lv >= 3 ? 'max' : owned ? 'up' : 'buy'}" style="border:none;cursor:pointer;flex:1" data-action="bc-buy-item" data-id="${it.id}">${lv >= 3 ? '👑 MAX' : owned ? `⬆️ Lv.${lv + 1} 🪙${upCost}` : `Beli 🪙${it.price}`}</button>
+                      ${owned ? `<button class="shop-action-chip" style="border:1px solid rgba(255,255,255,.22);background:${hidden ? 'rgba(255,255,255,.08)' : 'rgba(74,222,128,.2)'};color:${hidden ? '#d4d4d8' : '#86efac'};cursor:pointer;width:auto;padding:5px 8px" data-action="bc-toggle-place" data-id="${it.id}" title="${hidden ? 'Pasang kembali ke kamar' : 'Simpan sementara ke gudang'}">${hidden ? '📦' : '👁️'}</button>` : ''}
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>
+            `}
+          </div>`;
+        })() : ''}
+      </div>`;
+    }
+
+    // ---- MODAL BARU 6: FULL-SCREEN KOTA PEJUANG NIP (ISOMETRIC 3D + CHAT LIVE + UPGRADE RUMAH + KEBUN BUNGA!) ----
+    if (ui.modal === 'town' && Town) {
+      const td = Town.getTownData(prof);
+      const hInfo = Town.getHouseInfo(td.houseLevel);
+      const myCoins = getProfileCoins(prof);
+      const sess = Cloud && Cloud.getSession ? Cloud.getSession() : null;
+      const myUid = sess ? sess.userId : '';
+      const bag = prof.flowerBag || {};
+      const bagEntries = Object.keys(bag).filter(k => (bag[k] || 0) > 0);
+      const townMsgs = ui.townChatMsgs || [];
+      return `<div class="bc-fs-shell" id="town-fs-shell">
+        <!-- Floating Top HUD Kota -->
+        <div class="bc-hud-top">
+          <div style="display:flex;align-items:center;gap:7px;min-width:0">
+            <button class="bc-hud-btn" data-action="town-exit">← Keluar</button>
+            <div class="bc-hud-title-box">
+              <div style="font-weight:900;font-size:.84rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏙️ Kota Pejuang NIP</div>
+              <div id="town-zone-lbl" style="font-size:.68rem;color:#fde047;font-weight:800">📍 Alun-Alun Kota NIP</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">
+            ${(() => { const tod = Town.getRealTimePhase(ui.worldTimeOverride); return `<button class="bc-hud-btn" style="border-color:rgba(192,132,252,.55);font-size:.73rem" data-action="cycle-world-time" title="Otomatis ikut jam dunia nyata (klik untuk preview Pagi/Siang/Sore/Malam)">${tod.emoji} ${tod.isAuto ? 'Auto ' + tod.clockStr : tod.label}</button>`; })()}
+            <span class="bc-hud-coin">🪙 ${myCoins}</span>
+            <button class="bc-hud-btn" style="border-color:rgba(192,132,252,.55);color:#e9d5ff" data-action="town-toggle-friends">🏘️ Rumah Teman</button>
+            <button class="bc-hud-btn accent" data-action="town-toggle-shop">${ui.townShopOpen ? '✕ Toko' : '🏗️ Rumah & Bunga'}</button>
+            <button class="bc-hud-btn" style="border-color:rgba(74,222,128,.55);color:#86efac" data-action="town-toggle-chat">💬 Chat (<span id="town-chat-count">${townMsgs.length}</span>)</button>
+            <button class="bc-hud-btn" data-action="town-fullscreen" title="Layar Penuh">⛶</button>
+          </div>
+        </div>
+
+        <!-- Full-Screen Walkable Isometric Town Viewport -->
+        <div class="bc-viewport" id="town-viewport">
+          ${Town.renderTownWorldHTML(prof, ui.townPlayers, {
+            x: townWalk.x,
+            y: townWalk.y,
+            myLastMsg: ui.townMyLastMsg,
+            timeOverride: ui.worldTimeOverride
+          })}
+        </div>
+
+        <!-- Proximity Interact Pill -->
+        <button id="town-interact-btn" class="bc-interact-pill" style="display:none" data-action="town-interact"></button>
+
+        <!-- Virtual D-Pad (Bottom Left) -->
+        <div class="bc-dpad" aria-label="Kontrol Jalan Kota">
+          <button class="bc-pad-btn up" data-town-dir="up">▲</button>
+          <button class="bc-pad-btn left" data-town-dir="left">◀</button>
+          <span class="bc-pad-mid">🏙️</span>
+          <button class="bc-pad-btn right" data-town-dir="right">▶</button>
+          <button class="bc-pad-btn down" data-town-dir="down">▼</button>
+        </div>
+
+        <!-- Floating Live Town Chat Panel (Toggleable!) -->
+        ${ui.townChatOpen ? `
+          <div class="town-chat-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <strong style="font-size:.82rem;color:#86efac">💬 Chat Kota Live • ${sess ? 'Online' : 'Mode Tamu'}</strong>
+              <button class="icon-circle-btn" style="width:28px;height:28px;font-size:.75rem" data-action="town-toggle-chat">✕</button>
+            </div>
+            <div class="chat-feed-box" id="town-chat-feed" style="height:170px">
+              ${townMsgs.length === 0
+                ? `<div style="text-align:center;color:var(--text-muted);font-size:.74rem;padding:18px">Sapa warga Kota Pejuang NIP! Pesanmu juga muncul jadi balon chat di atas karaktermu! 💬</div>`
+                : townMsgs.map(m => {
+                    const mine = m.sender_id === myUid;
+                    return `<div class="chat-bubble-row ${mine ? 'mine' : ''}">
+                      <div class="chat-bubble ${mine ? 'mine' : ''}" style="font-size:.76rem;padding:6px 9px">
+                        ${!mine ? `<div class="chat-sender">${esc(m.sender_name)}</div>` : ''}
+                        <div>${esc(m.body)}</div>
+                      </div>
+                    </div>`;
+                  }).join('')}
+            </div>
+            <div style="display:flex;gap:4px;overflow-x:auto;padding:5px 0">
+              ${(Expansion ? Expansion.CHAT_STICKERS : ['🔥 Semangat SKD!']).slice(0, 4).map((st, idx) => `
+                <button class="pkg-pill" style="white-space:nowrap;font-size:.66rem;padding:4px 8px" data-action="town-chat-sticker" data-idx="${idx}">${esc(st)}</button>
+              `).join('')}
+            </div>
+            <div style="display:flex;gap:6px">
+              <input id="town-chat-input" class="input-field" style="margin-top:0;flex:1;padding:7px 10px;font-size:.78rem" maxlength="160" placeholder="Ngobrol di alun-alun..." />
+              <button class="btn-accent" style="padding:7px 12px;font-size:.76rem" data-action="town-chat-send">Kirim</button>
+            </div>
+          </div>
+        ` : `<div class="bc-hint-pill">👆 Ketuk jalan / D-Pad / WASD • Klik 💬 untuk ngobrol</div>`}
+
+        <!-- Slide-Up Friends Houses Directory Drawer (Kunjungi Rumah Teman & Tetangga!) -->
+        ${ui.townFriendsOpen ? (() => {
+          const acceptedFr = ((ui.friendsData && ui.friendsData.accepted) || []).map(x => ({
+            uid: x.profile.user_id,
+            name: x.profile.nickname,
+            lv: Math.min(5, Math.max(1, Math.ceil((x.profile.rpg_level || 1) / 2))),
+            avatar: x.profile.avatar_json || null,
+            badge: '🤝 Teman'
+          }));
+          const onlineExtras = (ui.townPlayers || []).filter(p => !acceptedFr.some(f => f.uid === p.user_id)).map(p => ({
+            uid: p.user_id,
+            name: p.nickname || 'Pejuang',
+            lv: p.house_level || 1,
+            avatar: p.avatar_json || null,
+            badge: String(p.user_id || '').startsWith('npc_') ? '🏘️ Tetangga' : '🟢 Online'
+          }));
+          const allHouses = [...acceptedFr, ...onlineExtras];
+          return `
+          <div class="bc-shop-drawer">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px">
+              <div>
+                <strong style="font-size:.9rem;color:#fff">🏘️ Daftar Rumah Teman & Tetangga</strong>
+                <div style="font-size:.7rem;color:#c4b5fd">Klik "Masuk Rumah" atau klik langsung karakter teman di alun-alun kota!</div>
+              </div>
+              <button class="icon-circle-btn" style="width:30px;height:30px" data-action="town-toggle-friends">✕</button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px;max-height:220px;overflow-y:auto">
+              ${allHouses.map(h => `
+                <div class="bc-shop-card" style="cursor:default;gap:5px">
+                  <div style="display:flex;align-items:center;gap:8px;width:100%">
+                    <img src="${Town.assetUrl('src/assets/house_' + h.lv + '.png')}" alt="Rumah" style="height:44px;width:auto;object-fit:contain" />
+                    <div style="text-align:left;min-width:0;flex:1">
+                      <div style="font-weight:800;font-size:.8rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(h.name)}</div>
+                      <div style="font-size:.67rem;color:#fde047">${h.badge} • 🏠 Lv.${h.lv}</div>
+                    </div>
+                  </div>
+                  <button class="btn-accent" style="width:100%;justify-content:center;padding:6px;font-size:.72rem" data-action="town-visit-player" data-uid="${esc(h.uid)}">🚪 Masuk Rumah</button>
+                </div>
+              `).join('')}
+            </div>
+            <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <span style="font-size:.7rem;color:#a1a1aa">Mau tambah teman baru biar rumahnya muncul di sini?</span>
+              <button class="btn-soft-dark" style="padding:5px 10px;font-size:.72rem;color:#c4b5fd" data-action="town-open-add-friends">➕ Tambah Teman</button>
+            </div>
+          </div>`;
+        })() : ''}
+
+        <!-- Slide-Up Town Shop Drawer (4 Tabs: Rumah, Halaman, Kebun Tanam, Toko Bibit) -->
+        ${ui.townShopOpen ? `
+          <div class="bc-shop-drawer">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:9px;flex-wrap:wrap">
+              <div style="display:flex;gap:5px;flex-wrap:wrap">
+                <button class="pkg-pill ${ui.townShopTab === 'house' ? 'active' : ''}" data-action="town-shop-tab" data-val="house">🏠 Rumah (Lv.${td.houseLevel})</button>
+                <button class="pkg-pill ${ui.townShopTab === 'yard' ? 'active' : ''}" data-action="town-shop-tab" data-val="yard">🪴 Luar Rumah</button>
+                <button class="pkg-pill ${ui.townShopTab === 'garden' ? 'active' : ''}" data-action="town-shop-tab" data-val="garden">🌷 Kebunku</button>
+                <button class="pkg-pill ${ui.townShopTab === 'seeds' ? 'active' : ''}" data-action="town-shop-tab" data-val="seeds">🛒 Beli Bunga</button>
+              </div>
+              <button class="icon-circle-btn" style="width:30px;height:30px" data-action="town-toggle-shop">✕</button>
+            </div>
+
+            ${ui.townShopTab === 'house' ? `
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:7px;max-height:220px;overflow-y:auto">
+                ${Town.HOUSE_LEVELS.map(h => {
+                  const owned = td.houseLevel >= h.lv;
+                  const nextUp = h.lv === td.houseLevel + 1;
+                  return `<button class="bc-shop-card ${owned ? 'active' : ''}" data-action="town-upgrade-house" data-lv="${h.lv}">
+                    <img src="${Town.assetUrl('src/assets/house_' + h.lv + '.png')}" alt="${esc(h.name)}" style="height:54px;width:auto;object-fit:contain;margin-bottom:2px" />
+                    <strong style="font-size:.79rem;color:#fff">Lv.${h.lv} ${esc(h.name)}</strong>
+                    <span style="font-size:.67rem;color:#a1a1aa">${esc(h.desc)}</span>
+                    <span style="font-size:.72rem;font-weight:900;color:${owned ? '#86efac' : nextUp ? '#fde047' : '#71717a'};margin-top:2px">
+                      ${owned ? '✅ Dimiliki' : nextUp ? `Upgrade 🪙 ${h.price.toLocaleString('id-ID')}` : `🔒 Lv.${h.lv - 1} dulu`}
+                    </span>
+                  </button>`;
+                }).join('')}
+              </div>
+            ` : ui.townShopTab === 'yard' ? `
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;max-height:230px;overflow-y:auto">
+                ${Town.YARD_ITEMS.map(it => {
+                  const owned = td.yardItems.includes(it.id);
+                  const lv = owned ? ((td.yardLevels && td.yardLevels[it.id]) || 1) : 0;
+                  const upCost = owned && lv < 3 && Town.getYardUpgradeCost ? Town.getYardUpgradeCost(it.price, lv) : 0;
+                  const stars = lv > 0 ? ('★'.repeat(lv) + '☆'.repeat(3 - lv)) : '';
+                  const spriteFile = it.sprite || ('prop_' + it.id + '.png');
+                  return `<button class="bc-shop-card ${owned ? 'active' : ''}" data-action="town-buy-yard" data-id="${it.id}">
+                    <img src="${Town.assetUrl('src/assets/' + spriteFile)}" alt="${esc(it.name)}" style="height:48px;width:auto;object-fit:contain;margin-bottom:2px" />
+                    <strong style="font-size:.78rem;color:#fff">${esc(it.name)}</strong>
+                    ${stars ? `<span style="font-size:.7rem;color:#fde047;letter-spacing:1px">${stars} Lv.${lv}</span>` : ''}
+                    <span style="font-size:.66rem;color:#a1a1aa;line-height:1.22">${esc(it.desc)}</span>
+                    <span class="shop-action-chip ${lv >= 3 ? 'max' : owned ? 'up' : 'buy'}">${lv >= 3 ? '👑 MAX Lv.3' : owned ? `⬆️ Upgrade Lv.${lv + 1} • 🪙${upCost}` : `Beli • 🪙${it.price}`}</span>
+                  </button>`;
+                }).join('')}
+              </div>
+            ` : ui.townShopTab === 'garden' ? `
+              <div>
+                <div style="font-size:.74rem;color:#d4d4d8;margin-bottom:7px">1. Pilih Petak Halaman (tersedia ${hInfo.plots}/6 petak — upgrade rumah untuk buka lebih banyak):</div>
+                <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:9px">
+                  ${[0, 1, 2, 3, 4, 5].map(idx => {
+                    const unl = idx < hInfo.plots;
+                    const fl = td.garden[idx] ? Town.getFlower(td.garden[idx]) : null;
+                    return `<button class="pkg-pill ${ui.townSelectedPlot === idx ? 'active' : ''}" style="justify-content:center;padding:7px 2px;font-size:.82rem;${!unl ? 'opacity:.38' : ''}" ${!unl ? 'disabled' : ''} data-action="town-pick-plot" data-idx="${idx}">
+                      ${!unl ? '🔒' : fl ? fl.emoji : `#${idx + 1}`}
+                    </button>`;
+                  }).join('')}
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap">
+                  <span style="font-size:.74rem;color:#fde047;font-weight:800">2. Klik bunga dari Tasmu untuk ditanam di Petak #${(ui.townSelectedPlot || 0) + 1}:</span>
+                  <button class="btn-accent" style="padding:5px 10px;font-size:.71rem" data-action="start-game-gardening">🌱 Main Mini Game Nanam</button>
+                </div>
+                ${bagEntries.length === 0
+                  ? `<div style="font-size:.76rem;color:var(--text-muted);padding:10px;background:rgba(255,255,255,.04);border-radius:12px">Tas bungamu masih kosong! Beli bunga di tab <strong>🛒 Beli Bunga</strong> atau panen gratis lewat <strong>🌱 Mini Game Berkebun</strong>!</div>`
+                  : `<div style="display:flex;gap:6px;flex-wrap:wrap;max-height:110px;overflow-y:auto">
+                      ${bagEntries.map(fid => {
+                        const fl = Town.getFlower(fid);
+                        return `<button class="pkg-pill" data-action="town-plant-plot" data-id="${fid}">${fl.emoji} ${esc(fl.name)} (×${bag[fid]})</button>`;
+                      }).join('')}
+                    </div>`}
+              </div>
+            ` : `
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:7px;max-height:220px;overflow-y:auto">
+                ${Town.FLOWER_SPECIES.map(fl => {
+                  const cnt = bag[fl.id] || 0;
+                  return `<div class="bc-shop-card" style="cursor:default">
+                    <div style="font-size:1.5rem">${fl.emoji}</div>
+                    <strong style="font-size:.78rem;color:#fff">${esc(fl.name)}</strong>
+                    <span style="font-size:.66rem;color:${fl.color};font-weight:800">${fl.rarity} • Tas: ${cnt}</span>
+                    <div style="display:flex;gap:4px;margin-top:4px;width:100%">
+                      ${fl.buyPrice > 0
+                        ? `<button class="btn-accent" style="flex:1;justify-content:center;padding:5px 4px;font-size:.68rem" data-action="town-buy-flower" data-id="${fl.id}">Beli ${fl.buyPrice}🪙</button>`
+                        : `<button class="btn-soft-dark" style="flex:1;justify-content:center;padding:5px 4px;font-size:.66rem;color:#fde047" data-action="start-game-gardening">Dari Game 🌱</button>`}
+                      ${cnt > 0 ? `<button class="btn-soft-dark" style="padding:5px 6px;font-size:.68rem;color:#86efac" data-action="town-sell-flower" data-id="${fl.id}">Jual ${fl.sellPrice}🪙</button>` : ''}
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        ` : ''}
+      </div>`;
+    }
+
+    // ---- MODAL BARU 3: SQUAD / CLAN PEJUANG NIP ----
+    if (ui.modal === 'squad' && Cloud) {
+      const sess = Cloud.getSession ? Cloud.getSession() : null;
+      const sqData = ui.squadData || { mySquad: null, members: [], topSquads: [] };
+      const mySq = sqData.mySquad;
+      const badges = ['🏰', '🦅', '🔥', '👑', '⚔️', '🌟'];
+      const weekKey = Storage.todayKey().slice(0, 7);
+      const chestClaimed = prof.claimedSquadWeek === weekKey;
+      const sqPct = mySq ? Math.min(100, Math.round(((mySq.weekly_points || 0) / (mySq.weekly_goal || 300)) * 100)) : 0;
+      return `<div class="modal-backdrop" data-action="close-modal">
+        <div class="modal-sheet" style="max-width:560px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h3 style="font-family:var(--font-serif);font-size:1.32rem">🏰 Squad Pejuang NIP</h3>
+            <button class="icon-circle-btn" style="width:34px;height:34px" data-action="close-modal">✕</button>
+          </div>
+
+          ${!sess ? `
+            <div style="text-align:center;background:#16161b;border:1px solid rgba(192,132,252,.35);border-radius:20px;padding:18px">
+              <div style="font-size:2.4rem;margin-bottom:6px">🏰</div>
+              <div style="font-weight:800;font-size:.96rem;margin-bottom:6px">Login Akun Aman untuk Gabung Squad & Chat!</div>
+              <p style="font-size:.79rem;color:var(--text-muted);margin-bottom:12px">Bikin Squad bareng teman seperjuangan, kumpulkan Poin Mingguan buat buka <strong>Peti Hadiah +250 🪙</strong>, dan ngobrol di <strong>Chat Squad Aman</strong>!</p>
+              <button class="btn-accent" style="width:100%;justify-content:center" data-action="open-account">🛡️ Daftar / Login Sekarang</button>
+            </div>
+          ` : ui.squadLoading ? `
+            <div style="text-align:center;padding:24px;color:var(--text-muted)">⏳ Memuat data Squad...</div>
+          ` : mySq ? `
+            <div class="vs-rank-banner" style="margin-bottom:12px">
+              <div style="font-size:2.3rem">${esc(mySq.badge || '🏰')}</div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                  <strong style="font-size:1rem;color:#fff">${esc(mySq.name)}</strong>
+                  <span style="font-family:monospace;font-size:.82rem;font-weight:900;color:#fde047">${esc(mySq.squad_code)}</span>
+                </div>
+                <div style="font-size:.73rem;color:#c4b5fd;margin-bottom:6px">${esc(mySq.motto || '')}</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button class="btn-accent" style="padding:6px 11px;font-size:.74rem" data-action="open-squad-chat">💬 Chat Squad</button>
+                  <button class="btn-white" style="padding:6px 10px;font-size:.74rem" data-action="sq-copy-code">📋 Salin Kode</button>
+                  <button class="btn-soft-dark" style="padding:6px 10px;font-size:.74rem;color:#fca5a5" data-action="sq-leave">Keluar</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="background:#16161b;border:1px solid rgba(250,204,21,.32);border-radius:18px;padding:12px;margin-bottom:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:.79rem;font-weight:800;margin-bottom:5px">
+                <span style="color:#fde047">🎯 Misi Mingguan Squad</span>
+                <span>${mySq.weekly_points || 0} / ${mySq.weekly_goal || 300} Poin</span>
+              </div>
+              <div class="prog-track" style="height:8px;margin-bottom:8px"><div class="prog-fill" style="width:${sqPct}%;background:linear-gradient(90deg,#facc15,#4ade80)"></div></div>
+              ${(mySq.weekly_points || 0) >= (mySq.weekly_goal || 300)
+                ? (chestClaimed
+                    ? `<div style="font-size:.75rem;color:#86efac;font-weight:800">✅ Peti Hadiah Squad sudah diklaim periode ini!</div>`
+                    : `<button class="btn-accent" style="width:100%;justify-content:center;font-size:.78rem" data-action="sq-claim-chest">🎁 Klaim Peti Squad (+250 🪙 & +120 Season XP)</button>`)
+                : `<div style="font-size:.72rem;color:var(--text-muted)">Main VS Ranked/Classic & Tryout bareng anggota untuk mengisi poin Squad!</div>`}
+            </div>
+
+            <div class="prof-menu-group-lbl">👥 Anggota Squad (${(sqData.members || []).length})</div>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
+              ${(sqData.members || []).map((m, i) => `
+                <div class="friend-row-card" style="padding:8px 11px">
+                  <div style="font-size:.82rem;font-weight:800">${i + 1}. ${esc(m.nickname)} ${m.role === 'leader' ? '👑' : ''}</div>
+                  <div style="font-size:.75rem;color:#fde047;font-weight:800">⚡ ${m.contributed || 0} pts</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `
+            ${ui.squadMsg ? `<div class="account-alert-err">${esc(ui.squadMsg)}</div>` : ''}
+            <div style="background:#16161b;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:12px;margin-bottom:12px">
+              <div style="font-weight:800;font-size:.86rem;margin-bottom:6px">🚀 Gabung Squad Pakai Kode</div>
+              <div style="display:flex;gap:7px">
+                <input id="sq-join-in" class="input-field" style="margin-top:0;flex:1;text-transform:uppercase;font-family:monospace;font-weight:800" placeholder="Contoh: SQ-7K4M" />
+                <button class="btn-accent" style="padding:9px 14px;font-size:.78rem" data-action="sq-join">Gabung</button>
+              </div>
+            </div>
+
+            <div style="background:#16161b;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:12px;margin-bottom:12px">
+              <div style="font-weight:800;font-size:.86rem;margin-bottom:6px">➕ Buat Squad Baru</div>
+              <div style="display:flex;gap:6px;margin-bottom:8px">
+                ${badges.map(b => `<button class="pkg-pill ${ui.squadBadge === b ? 'active' : ''}" data-action="sq-pick-badge" data-val="${b}">${b}</button>`).join('')}
+              </div>
+              <input id="sq-name-in" class="input-field" style="margin-top:0;margin-bottom:7px" maxlength="32" placeholder="Nama Squad (mis. Pejuang Kemenkeu 2026)" />
+              <input id="sq-motto-in" class="input-field" style="margin-top:0;margin-bottom:9px" maxlength="60" placeholder="Motto (mis. Lulus Sekali Tes!)" />
+              <button class="btn-white" style="width:100%;justify-content:center" data-action="sq-create">🏰 Buat Squad Sekarang</button>
+            </div>
+          `}
+
+          ${(sqData.topSquads || []).length > 0 ? `
+            <div class="prof-menu-group-lbl">🏆 Top Squad Teraktif</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              ${sqData.topSquads.slice(0, 5).map((s, i) => `
+                <div class="friend-row-card" style="padding:8px 11px">
+                  <div style="font-size:.81rem;font-weight:800">#${i + 1} ${esc(s.badge || '🏰')} ${esc(s.name)} <span style="font-family:monospace;font-size:.7rem;color:#a1a1aa">(${esc(s.squad_code)})</span></div>
+                  <div style="font-size:.75rem;color:#4ade80;font-weight:900">${s.weekly_points || 0} pts</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      </div>`;
+    }
+
+    // ---- MODAL BARU 4: CHAT AMAN (DM TEMAN & CHAT SQUAD!) ----
+    if (ui.modal === 'chat' && Cloud && Expansion && ui.chatCtx) {
+      const sess = Cloud.getSession ? Cloud.getSession() : null;
+      const myUid = sess ? sess.userId : '';
+      const msgs = ui.chatMessages || [];
+      return `<div class="modal-backdrop" data-action="close-modal">
+        <div class="modal-sheet" style="max-width:540px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="min-width:0">
+              <h3 style="font-family:var(--font-serif);font-size:1.22rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">💬 ${esc(ui.chatCtx.title)}</h3>
+              <div style="font-size:.69rem;color:#86efac">🛡️ Chat Aman • Filter Kata Kasar & Enkripsi RLS aktif</div>
+            </div>
+            <button class="icon-circle-btn" style="width:34px;height:34px;flex-shrink:0" data-action="close-modal">✕</button>
+          </div>
+
+          <div class="chat-feed-box" id="chat-feed-box">
+            ${ui.chatLoading && !msgs.length
+              ? `<div style="text-align:center;color:var(--text-muted);font-size:.78rem;padding:24px">⏳ Memuat obrolan...</div>`
+              : msgs.length === 0
+                ? `<div style="text-align:center;color:var(--text-muted);font-size:.78rem;padding:24px">Belum ada pesan. Kirim stiker semangat belajar di bawah! 🔥</div>`
+                : msgs.map(m => {
+                    const mine = m.sender_id === myUid;
+                    return `<div class="chat-bubble-row ${mine ? 'mine' : ''}">
+                      <div class="chat-bubble ${mine ? 'mine' : ''}">
+                        ${!mine ? `<div class="chat-sender">${esc(m.sender_name)}</div>` : ''}
+                        <div>${esc(m.body)}</div>
+                      </div>
+                    </div>`;
+                  }).join('')}
+          </div>
+
+          <div style="display:flex;gap:5px;overflow-x:auto;padding:7px 0">
+            ${Expansion.CHAT_STICKERS.map((st, idx) => `
+              <button class="pkg-pill" style="white-space:nowrap;font-size:.7rem;padding:5px 9px" data-action="chat-send-sticker" data-idx="${idx}">${esc(st)}</button>
+            `).join('')}
+          </div>
+
+          <div style="display:flex;gap:7px;margin-top:4px">
+            <input id="chat-msg-input" class="input-field" style="margin-top:0;flex:1" maxlength="240" placeholder="Tulis pesan belajar yang sopan..." />
+            <button class="btn-accent" style="padding:9px 14px;font-size:.8rem;flex-shrink:0" data-action="chat-send">Kirim ➤</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    // ---- MODAL BARU 5: DOKTER KELEMAHAN (SMART DRILL OTOMATIS!) ----
+    if (ui.modal === 'doctor' && Expansion) {
+      const report = Expansion.analyzeWeaknesses(prof, ALL_QUESTIONS);
+      return `<div class="modal-backdrop" data-action="close-modal">
+        <div class="modal-sheet" style="max-width:520px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h3 style="font-family:var(--font-serif);font-size:1.32rem">🩺 Dokter Kelemahan SKD</h3>
+            <button class="icon-circle-btn" style="width:34px;height:34px" data-action="close-modal">✕</button>
+          </div>
+
+          <div style="background:linear-gradient(135deg,rgba(236,72,153,.18),rgba(124,58,237,.22));border:1.5px solid rgba(244,114,182,.38);border-radius:18px;padding:13px;margin-bottom:12px">
+            <div style="font-weight:800;font-size:.88rem;color:#fce7f3;margin-bottom:4px">📋 Diagnosis Belajarmu Hari Ini</div>
+            <div style="font-size:.78rem;color:#e4e4e7;line-height:1.5">
+              Ditemukan <strong style="color:#fde047">${report.wrongCount} soal salah tersimpan</strong> yang siap disembuhkan beserta 3 subtopik terlemahmu. Setiap soal yang berhasil kamu jawab benar otomatis sembuh dari daftar!
+            </div>
+          </div>
+
+          <div class="prof-menu-group-lbl">🎯 3 Subtopik Prioritas Perbaikan</div>
+          <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:14px">
+            ${report.weakest.length === 0
+              ? `<div style="background:#16161b;border-radius:16px;padding:13px;font-size:.8rem;color:var(--text-muted)">Belum cukup riwayat latihan — klik tombol di bawah untuk mulai diagnosa 10 soal campuran SKD!</div>`
+              : report.weakest.map(w => `
+                  <div class="friend-row-card">
+                    <div>
+                      <div style="font-weight:800;font-size:.84rem">${esc(w.category)} • ${esc(w.subtopic)}</div>
+                      <div style="font-size:.71rem;color:#a1a1aa">Akurasi saat ini: <strong style="color:${w.pct < 60 ? '#fca5a5' : '#fde047'}">${w.pct}%</strong></div>
+                    </div>
+                    <button class="btn-soft-dark" style="padding:6px 10px;font-size:.72rem" data-action="practice-subtopic" data-cat="${w.category}" data-sub="${esc(w.subtopic)}">Latih →</button>
+                  </div>
+                `).join('')}
+          </div>
+
+          <button class="btn-accent" style="width:100%;justify-content:center;padding:12px;font-size:.9rem" data-action="doctor-start-drill">
+            🩺 Mulai Terapi 10 Soal Khusus (+ Pembahasan Step-by-Step)
+          </button>
+        </div>
+      </div>`;
+    }
+
     if (ui.modal === 'pgInfo') {
       const syl = CPNS.SYLLABUS_2026;
       return `<div class="modal-backdrop" data-action="close-modal">
@@ -5628,63 +8390,549 @@
       const myAv = getProfileAvatar(prof);
       const myCoins = getProfileCoins(prof);
       const myRod = getProfileRod(prof);
+      const rpg = Avatar ? Avatar.getRpgProgress(prof) : { level: 1, title: 'Pejuang NIP', xp: 0, inLevel: 0, need: 100, pct: 0 };
+      const accSess = Cloud && Cloud.getSession ? Cloud.getSession() : null;
+      const bmCount = (prof.bookmarks || []).length;
+      const streakDays = Storage.getStreakDays(prof);
+      const prefs = loadAppPrefs();
+      const view = ui.profileView || 'menu';
+      const themeNames = { obsidian: 'Obsidian Gelap', sakura: 'Sakura Anime', ocean: 'Samudra Biru', cyber: 'Cyber Neon', golden: 'Emas Nusantara' };
+      const activeThemeName = themeNames[(prof && prof.webTheme) || 'obsidian'] || 'Obsidian Gelap';
+
+      const subHeader = (title) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+            <button class="icon-circle-btn" style="width:34px;height:34px;flex-shrink:0" data-action="profile-view" data-view="menu" title="Kembali ke Menu Profil">←</button>
+            <h3 style="font-family:var(--font-serif);font-size:1.22rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</h3>
+          </div>
+          <button class="icon-circle-btn" style="width:34px;height:34px;flex-shrink:0" data-action="close-modal">✕</button>
+        </div>
+      `;
+
+      // ---- SUB-VIEW: SETTING (PENGATURAN & GRAFIK) ----
+      if (view === 'setting') {
+        const sfxOn = FX.isSoundOn ? FX.isSoundOn() : false;
+        const bgmOn = FX.isBgmOn ? FX.isBgmOn() : false;
+        const gfx = prefs.graphics || 'medium';
+        const gfxMeta = {
+          low: { label: '🟢 Low (Ringan)', desc: 'Hemat baterai & RAM. Blur & animasi berat dimatikan agar ngebut di semua HP.' },
+          medium: { label: '🟡 Medium (Standar)', desc: 'Tampilan seimbang yang dipakai sekarang. Nyaman untuk HP & laptop harian.' },
+          high: { label: '✨ High (Ultra Smooth)', desc: 'Animasi spring 60fps super halus, transisi lembut, cahaya neon & kilau glassmorphism.' }
+        };
+        return `<div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-sheet">
+            ${subHeader('⚙️ Pengaturan (Setting)')}
+
+            <div class="prof-menu-group-lbl">🎮 Kualitas Grafik & Animasi</div>
+            <div class="prof-menu-group">
+              <div class="prof-setting-row" style="flex-direction:column;align-items:stretch;gap:10px">
+                <div>
+                  <div class="prof-row-title">Pilih Level Grafik</div>
+                  <div class="prof-row-sub">${gfxMeta[gfx].desc}</div>
+                </div>
+                <div class="gfx-tier-grid">
+                  <button class="gfx-tier-btn ${gfx === 'low' ? 'active low' : ''}" data-action="set-graphics" data-val="low">
+                    <span class="gfx-tier-ico">🟢</span>
+                    <strong>Low</strong>
+                    <span>Ringan</span>
+                  </button>
+                  <button class="gfx-tier-btn ${gfx === 'medium' ? 'active med' : ''}" data-action="set-graphics" data-val="medium">
+                    <span class="gfx-tier-ico">🟡</span>
+                    <strong>Medium</strong>
+                    <span>Standar</span>
+                  </button>
+                  <button class="gfx-tier-btn ${gfx === 'high' ? 'active high' : ''}" data-action="set-graphics" data-val="high">
+                    <span class="gfx-tier-ico">✨</span>
+                    <strong>High</strong>
+                    <span>Ultra Smooth</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="prof-menu-group-lbl">Suara & Musik</div>
+            <div class="prof-menu-group">
+              <div class="prof-setting-row">
+                <div>
+                  <div class="prof-row-title">🔊 Efek Suara (SFX)</div>
+                  <div class="prof-row-sub">Suara tombol, jawaban benar/salah & koin</div>
+                </div>
+                <button class="prof-toggle-btn ${sfxOn ? 'on' : ''}" data-action="toggle-sound">${sfxOn ? 'AKTIF' : 'MATI'}</button>
+              </div>
+              <div class="prof-setting-row">
+                <div>
+                  <div class="prof-row-title">🎵 Backsound Offline</div>
+                  <div class="prof-row-sub">Musik santai & battle tanpa kuota internet</div>
+                </div>
+                <button class="prof-toggle-btn ${bgmOn ? 'on' : ''}" data-action="toggle-bgm">${bgmOn ? 'AKTIF' : 'MATI'}</button>
+              </div>
+              <button class="prof-menu-row" data-action="open-music">
+                <span class="prof-row-ico" style="background:rgba(244,114,182,.18);color:#f472b6">🎧</span>
+                <span class="prof-row-body">
+                  <span class="prof-row-title">Studio Musik & YouTube Player</span>
+                  <span class="prof-row-sub">Putar lagu belajar YouTube langsung di web</span>
+                </span>
+                <span class="prof-row-chev">›</span>
+              </button>
+            </div>
+
+            <div class="prof-menu-group-lbl">Tampilan & Kenyamanan Baca</div>
+            <div class="prof-menu-group">
+              <div class="prof-setting-row" style="flex-direction:column;align-items:stretch;gap:9px">
+                <div>
+                  <div class="prof-row-title">🔤 Ukuran Teks Soal & Materi</div>
+                  <div class="prof-row-sub">Perbesar huruf biar mata tidak cepat lelah saat baca soal panjang</div>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+                  <button class="${prefs.fontScale === 'md' ? 'btn-accent' : 'btn-soft-dark'}" style="justify-content:center;padding:8px 6px;font-size:.76rem" data-action="set-font-scale" data-val="md">Normal</button>
+                  <button class="${prefs.fontScale === 'lg' ? 'btn-accent' : 'btn-soft-dark'}" style="justify-content:center;padding:8px 6px;font-size:.82rem" data-action="set-font-scale" data-val="lg">Besar</button>
+                  <button class="${prefs.fontScale === 'xl' ? 'btn-accent' : 'btn-soft-dark'}" style="justify-content:center;padding:8px 6px;font-size:.88rem" data-action="set-font-scale" data-val="xl">Jumbo</button>
+                </div>
+              </div>
+              <div class="prof-setting-row">
+                <div>
+                  <div class="prof-row-title">📳 Getaran Haptic HP</div>
+                  <div class="prof-row-sub">Getar halus saat strike ikan, pukul boss & tombol</div>
+                </div>
+                <button class="prof-toggle-btn ${prefs.haptic ? 'on' : ''}" data-action="toggle-haptic">${prefs.haptic ? 'AKTIF' : 'MATI'}</button>
+              </div>
+              <button class="prof-menu-row" data-action="open-avatar">
+                <span class="prof-row-ico" style="background:rgba(167,139,250,.18);color:#c4b5fd">🌌</span>
+                <span class="prof-row-body">
+                  <span class="prof-row-title">Tema Background Web</span>
+                  <span class="prof-row-sub">Aktif: ${esc(activeThemeName)}</span>
+                </span>
+                <span class="prof-row-chev">›</span>
+              </button>
+            </div>
+
+            <div class="prof-menu-group-lbl">Server Cloud & Sistem</div>
+            <div class="prof-menu-group">
+              <button class="prof-menu-row" data-action="open-cloud">
+                <span class="prof-row-ico" style="background:rgba(56,189,248,.18);color:#38bdf8">☁️</span>
+                <span class="prof-row-body">
+                  <span class="prof-row-title">Pengaturan Server Cloud & Grup</span>
+                  <span class="prof-row-sub">${Cloud && Cloud.isConfigured() ? 'Terhubung ke Supabase Online' : 'Mode Offline / Atur Supabase'}</span>
+                </span>
+                <span class="prof-row-chev">›</span>
+              </button>
+              <button class="prof-menu-row" data-action="refresh-app-cache">
+                <span class="prof-row-ico" style="background:rgba(74,222,128,.18);color:#4ade80">🔄</span>
+                <span class="prof-row-body">
+                  <span class="prof-row-title">Segarkan Cache & Cek Update</span>
+                  <span class="prof-row-sub">Ambil versi terbaru tanpa menghapus data belajarmu</span>
+                </span>
+                <span class="prof-row-chev">›</span>
+              </button>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // ---- SUB-VIEW: UPLOAD FOTO PROFIL & EDIT PROFIL ----
+      if (view === 'photo') {
+        return `<div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-sheet">
+            ${subHeader('📸 Foto Profil & Info Dasar')}
+
+            <div style="display:flex;flex-direction:column;align-items:center;text-align:center;background:linear-gradient(135deg,rgba(124,58,237,.22),rgba(22,22,28,.92));border:1.5px solid rgba(182,146,246,.32);border-radius:22px;padding:18px 14px;margin-bottom:14px">
+              <div class="prof-photo-preview-ring">
+                ${prof.photoData
+                  ? `<img src="${prof.photoData}" alt="${esc(prof.name)}" class="prof-photo-img" />`
+                  : (Avatar ? Avatar.renderAvatarSVG(myAv, { portrait: true, size: 112 }) : `<span style="font-size:2rem;font-weight:900">${esc(initials(prof.name))}</span>`)}
+              </div>
+              <div style="font-weight:800;font-size:1rem;margin-top:10px">${esc(prof.name)}</div>
+              <div style="font-size:.75rem;color:var(--text-muted);margin-bottom:12px">
+                ${prof.photoData ? '✅ Menggunakan Foto Profil dari Galeri' : '🎨 Menggunakan Karakter 2D (belum upload foto)'}
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%">
+                <label class="btn-accent" style="flex:1;justify-content:center;cursor:pointer;min-width:170px">
+                  📤 Upload Foto Profil
+                  <input type="file" id="profile-photo-input" accept="image/*" style="display:none" />
+                </label>
+                ${prof.photoData ? `<button class="btn-soft-dark" style="color:#fca5a5" data-action="remove-prof-photo">🗑️ Hapus Foto</button>` : ''}
+              </div>
+              <div style="font-size:.7rem;color:#a1a1aa;margin-top:8px">
+                Otomatis dipotong persegi & dikompres ringan (160×160 px) agar cepat dimuat & ikut tersimpan ke Cloud.
+              </div>
+            </div>
+
+            <div class="prof-menu-group-lbl">✏️ Edit Info Profil</div>
+            <div style="background:#16161b;border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:13px">
+              <label style="font-size:.75rem;color:#a1a1aa;font-weight:700">Nama Tampilan</label>
+              <input id="edit-prof-name" class="input-field" style="margin-top:4px;margin-bottom:10px" maxlength="40" value="${esc(prof.name)}" placeholder="Nama kamu..." />
+              <label style="font-size:.75rem;color:#a1a1aa;font-weight:700">Target Instansi / Formasi 2026</label>
+              <input id="edit-prof-target" class="input-field" style="margin-top:4px;margin-bottom:12px" maxlength="50" value="${esc(prof.target || '')}" placeholder="Mis. Kemenkeu / Pemda / Kemenkumham" />
+              <button class="btn-white" style="width:100%;justify-content:center" data-action="save-prof-basic">✅ Simpan Perubahan Profil</button>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // ---- SUB-VIEW: PRIVASI & KEAMANAN DATA ----
+      if (view === 'privacy') {
+        const priv = getProfilePrivacy(prof);
+        return `<div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-sheet">
+            ${subHeader('🔒 Privasi & Keamanan')}
+
+            <div style="background:linear-gradient(135deg,rgba(34,197,94,.16),rgba(15,23,42,.88));border:1px solid rgba(74,222,128,.35);border-radius:18px;padding:12px 14px;margin-bottom:12px;font-size:.79rem;color:#dcfce7;line-height:1.55">
+              🛡️ <strong>Perlindungan Akun Aktif:</strong><br/>
+              • Email akun <strong>tidak pernah</strong> ditampilkan ke pengguna lain.<br/>
+              • Password dienkripsi <strong>bcrypt</strong> di server Supabase Auth.<br/>
+              • Data simpanan dikunci <strong>Strict RLS</strong> — hanya pemilik akun yang bisa membaca & mengubah datanya.
+            </div>
+
+            <div class="prof-menu-group-lbl">Kontrol Visibilitas</div>
+            <div class="prof-menu-group">
+              <div class="prof-setting-row">
+                <div>
+                  <div class="prof-row-title">🏆 Tampil di Papan Skor Publik</div>
+                  <div class="prof-row-sub">Izinkan skor Tryout & Arcade tampil di Leaderboard</div>
+                </div>
+                <button class="prof-toggle-btn ${priv.showLeaderboard ? 'on' : ''}" data-action="toggle-privacy" data-key="showLeaderboard">${priv.showLeaderboard ? 'AKTIF' : 'MATI'}</button>
+              </div>
+              <div class="prof-setting-row">
+                <div>
+                  <div class="prof-row-title">🔍 Izinkan Dicari Teman</div>
+                  <div class="prof-row-sub">Teman bisa menemukanmu lewat Kode Teman / nama</div>
+                </div>
+                <button class="prof-toggle-btn ${priv.searchable ? 'on' : ''}" data-action="toggle-privacy" data-key="searchable">${priv.searchable ? 'AKTIF' : 'MATI'}</button>
+              </div>
+              <div class="prof-setting-row">
+                <div>
+                  <div class="prof-row-title">⚔️ Terima Permintaan Teman & VS</div>
+                  <div class="prof-row-sub">Boleh menerima undangan pertemanan & duel online</div>
+                </div>
+                <button class="prof-toggle-btn ${priv.allowFriendReq ? 'on' : ''}" data-action="toggle-privacy" data-key="allowFriendReq">${priv.allowFriendReq ? 'AKTIF' : 'MATI'}</button>
+              </div>
+              <div class="prof-setting-row">
+                <div>
+                  <div class="prof-row-title">🙈 Sembunyikan Koin di Kartu Share</div>
+                  <div class="prof-row-sub">Tidak menampilkan jumlah koin saat bagikan pencapaian</div>
+                </div>
+                <button class="prof-toggle-btn ${priv.hideCoinsInShare ? 'on' : ''}" data-action="toggle-privacy" data-key="hideCoinsInShare">${priv.hideCoinsInShare ? 'AKTIF' : 'MATI'}</button>
+              </div>
+            </div>
+
+            <div class="prof-menu-group-lbl">Kelola Data Pribadi</div>
+            <div class="prof-menu-group">
+              <button class="prof-menu-row" data-action="export-json">
+                <span class="prof-row-ico" style="background:rgba(56,189,248,.18);color:#38bdf8">💾</span>
+                <span class="prof-row-body">
+                  <span class="prof-row-title">Unduh Salinan Data Saya (JSON)</span>
+                  <span class="prof-row-sub">Simpan backup penuh progres & profil ke perangkat</span>
+                </span>
+                <span class="prof-row-chev">›</span>
+              </button>
+              ${prof.photoData ? `
+              <button class="prof-menu-row" data-action="remove-prof-photo">
+                <span class="prof-row-ico" style="background:rgba(248,113,113,.18);color:#fca5a5">🗑️</span>
+                <span class="prof-row-body">
+                  <span class="prof-row-title">Hapus Foto Profil</span>
+                  <span class="prof-row-sub">Kembali gunakan avatar karakter kartun</span>
+                </span>
+                <span class="prof-row-chev">›</span>
+              </button>` : ''}
+              <button class="prof-menu-row" data-action="open-account">
+                <span class="prof-row-ico" style="background:rgba(74,222,128,.16);color:#4ade80">🔐</span>
+                <span class="prof-row-body">
+                  <span class="prof-row-title">Kelola Login, Reset Password & Logout</span>
+                  <span class="prof-row-sub">${accSess ? 'Sedang login sebagai @' + esc(accSess.username) : 'Belum login akun Cloud'}</span>
+                </span>
+                <span class="prof-row-chev">›</span>
+              </button>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // ---- SUB-VIEW: SARAN & LAPOR BUG ----
+      if (view === 'saran') {
+        const saranCats = ['💡 Ide Fitur Baru', '🐛 Lapor Bug', '📝 Koreksi Soal', '🎨 Request Kostum', '⭐ Ulasan'];
+        return `<div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-sheet">
+            ${subHeader('💌 Kirim Saran & Lapor Bug')}
+            <div style="background:linear-gradient(135deg,rgba(236,72,153,.16),rgba(124,58,237,.18));border:1px solid rgba(244,114,182,.38);border-radius:18px;padding:12px 14px;margin-bottom:12px;font-size:.8rem;color:#fce7f3;line-height:1.5">
+              Punya ide fitur seru, nemu soal yang perlu diperbaiki, mau request kostum/game baru, atau nemu bug? Tulis di bawah — langsung kami format rapi untuk dikirim ke Creator <strong>@heruabilerd</strong>!
+            </div>
+
+            <div class="prof-menu-group-lbl">Pilih Kategori</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
+              ${saranCats.map(c => `
+                <button class="pkg-pill ${ui.saranCat === c ? 'active' : ''}" data-action="set-saran-cat" data-val="${esc(c)}">${esc(c)}</button>
+              `).join('')}
+            </div>
+
+            <div class="prof-menu-group-lbl">Tulis Pesanmu</div>
+            <textarea id="saran-message-input" class="input-field" style="min-height:104px;resize:vertical;margin-top:0;margin-bottom:10px;line-height:1.5" placeholder="Contoh: Kak, tambahin fitur duel soal TIU bareng 4 orang dong / soal nomor X pembahasannya bagus banget...">${esc(ui.saranDraft || '')}</textarea>
+
+            <div style="font-size:.72rem;color:var(--text-muted);margin-bottom:12px">
+              📎 Info otomatis yang ikut disalin: Profil <strong>${esc(prof.name)}</strong> • Versi 2026.5 • Status ${Cloud && Cloud.isOnline() ? 'Online' : 'Offline'}.
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <button class="ig-btn" style="border:none;cursor:pointer;width:100%" data-action="send-saran-ig">
+                📸 Salin Pesan & Buka DM IG @heruabilerd
+              </button>
+              <button class="btn-soft-dark" style="width:100%;justify-content:center" data-action="copy-saran-text">📋 Salin Format Saran Saja</button>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // ---- SUB-VIEW: ABOUT (TENTANG APLIKASI) ----
+      if (view === 'about') {
+        return `<div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-sheet" style="text-align:center">
+            ${subHeader('ℹ️ Tentang Aplikasi')}
+            <div style="display:flex;justify-content:center;margin-bottom:8px">
+              ${Visuals.companionMascotSVG('happy', 'TWK')}
+            </div>
+            <span class="hl-pill hl-lavender" style="font-size:.73rem;margin-bottom:6px">CPNS Master 2026 • v2026.5 Hybrid PWA</span>
+            <h3 style="font-family:var(--font-serif);font-size:1.45rem;margin-bottom:3px">Heru Abilerdo</h3>
+            <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:12px">Pembuat & Pengembang • @heruabilerd</p>
+
+            <div class="prof-about-stats">
+              <div class="prof-stat-tile"><strong>${ALL_QUESTIONS.length}+</strong><span>Soal SKD 2026</span></div>
+              <div class="prof-stat-tile"><strong>12</strong><span>Mini Games RPG</span></div>
+              <div class="prof-stat-tile"><strong>3 Set</strong><span>Bundle Mythic</span></div>
+              <div class="prof-stat-tile"><strong>RLS</strong><span>Akun Anti-Hack</span></div>
+            </div>
+
+            <div style="background:#161618;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:13px 14px;margin-bottom:12px;font-size:.81rem;color:#d4d4d8;line-height:1.6;text-align:left">
+              <strong>CPNS Master 2026</strong> adalah aplikasi belajar, Simulasi Tryout CAT, dan RPG Mini Games persiapan <strong style="color:#fff">SKD CPNS 2026</strong> sesuai kisi-kisi <strong>Kepmen PANRB 674/2026</strong> (TWK, TIU, TKP).<br/>
+              ✅ Bisa dipakai <strong>100% Offline</strong> di HP/Laptop maupun <strong>Online Sync</strong> dengan Akun Aman, Fitur Teman, Squad, Chat, & VS Online 1v1 Live.
+            </div>
+
+            <div style="background:linear-gradient(135deg,rgba(244,114,182,.2),rgba(251,191,36,.16));border:1.5px solid rgba(249,168,212,.45);border-radius:18px;padding:13px 14px;margin-bottom:12px;text-align:left">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+                <span style="font-size:1.35rem">🧶</span>
+                <div>
+                  <div style="font-weight:900;font-size:.88rem;color:#fdf2f8">Support Usaha Pribadi Owner — Cesa Crochet</div>
+                  <div style="font-size:.71rem;color:#fbcfe8">Rajutan Handmade Cantik • Inspirasi Set Cesil 👼</div>
+                </div>
+              </div>
+              <p style="font-size:.77rem;color:#fce7f3;line-height:1.5;margin-bottom:10px">
+                Suka aplikasi gratis ini? Yuk bantu dukung usaha pribadi owner dengan melihat katalog & memesan rajutan handmade lucu di <strong>Cesa Crochet</strong>! 💖
+              </p>
+              <a class="btn-accent" style="width:100%;justify-content:center;text-decoration:none;background:linear-gradient(135deg,#ec4899,#f59e0b)" href="https://linktr.ee/cesacrochet?utm_source=linktree_profile_share&ltsid=bf3b070d-09e9-4bc8-94b6-d648ce55a86c" target="_blank" rel="noopener noreferrer">
+                🧶 Kunjungi & Pesan di Cesa Crochet ↗
+              </a>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <button class="btn-accent" style="width:100%;justify-content:center" data-action="profile-view" data-view="saran">💌 Kirim Saran / Lapor Bug</button>
+              <a class="ig-btn" href="https://instagram.com/heruabilerd" target="_blank" rel="noopener noreferrer">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+                Follow IG @heruabilerd
+              </a>
+              <button class="btn-soft-dark" style="width:100%;justify-content:center" data-action="copy-ig">📋 Salin @heruabilerd</button>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // ---- SUB-VIEW: PROFIL LOKAL & BACKUP JSON ----
+      if (view === 'accounts') {
+        return `<div class="modal-backdrop" data-action="close-modal">
+          <div class="modal-sheet">
+            ${subHeader('🔄 Profil Lokal & Backup')}
+            <p style="font-size:.79rem;color:var(--text-muted);margin-bottom:12px">Beberapa orang bisa belajar di perangkat ini dengan progres & karakter masing-masing secara offline.</p>
+
+            <div style="margin-bottom:16px">
+              ${state.profiles.map(p => `
+                <div class="profile-item ${p.id === prof.id ? 'active' : ''}">
+                  <div style="display:flex;align-items:center;gap:10px;cursor:pointer;flex:1" data-action="switch-profile" data-id="${p.id}">
+                    ${Avatar ? `<span class="avatar-mini-badge">${Avatar.renderAvatarSVG(getProfileAvatar(p), { portrait: true, size: 34 })}</span>` : `<span class="avatar-dot" style="background:${esc(p.color)}">${esc(initials(p.name))}</span>`}
+                    <div>
+                      <div style="font-weight:700;font-size:.9rem">${esc(p.name)} ${p.id === prof.id ? '<span style="font-size:.72rem;color:#c4b5fd">(Aktif)</span>' : ''}</div>
+                      <div style="font-size:.75rem;color:var(--text-muted)">${esc(p.target)} • ${p.tryouts.length} Tryout • 🪙 ${getProfileCoins(p)}</div>
+                    </div>
+                  </div>
+                  ${state.profiles.length > 1 ? `<button class="btn-soft-dark" style="padding:5px 9px;font-size:.75rem;color:#fca5a5" data-action="delete-profile" data-id="${p.id}">Hapus</button>` : ''}
+                </div>
+              `).join('')}
+            </div>
+
+            <div style="border-top:1px solid var(--border-subtle);padding-top:14px;margin-bottom:16px">
+              <div style="font-weight:700;font-size:.86rem;margin-bottom:8px">➕ Tambah Profil Pengguna Baru</div>
+              <input id="new-prof-name" class="input-field" placeholder="Nama pengguna (mis. Budi / Sinta)" />
+              <input id="new-prof-target" class="input-field" placeholder="Target formasi (mis. Kemenkeu / Pemda)" />
+              <div style="display:flex;gap:8px;margin:10px 0 12px">
+                ${colors.map((c, i) => `<button class="avatar-dot color-pick" data-color="${c}" style="background:${c};outline:${i === 0 ? '2px solid #fff' : 'none'};outline-offset:2px"></button>`).join('')}
+              </div>
+              <button class="btn-white" style="width:100%;justify-content:center" data-action="create-profile">Buat & Pakai Profil</button>
+            </div>
+
+            <div style="border-top:1px solid var(--border-subtle);padding-top:14px">
+              <div style="font-weight:700;font-size:.86rem;margin-bottom:8px">💾 Backup & Pindah Perangkat Offline</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn-soft-dark" style="flex:1;justify-content:center" data-action="export-json">📤 Ekspor JSON</button>
+                <label class="btn-soft-dark" style="flex:1;justify-content:center;cursor:pointer">
+                  📥 Impor JSON
+                  <input type="file" id="import-json-input" accept=".json" style="display:none" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      // ---- MAIN VIEW: MENU PROFIL HUB ----
+      const gfxBadge = prefs.graphics === 'high' ? '✨ High' : prefs.graphics === 'low' ? '🟢 Low' : '🟡 Medium';
       return `<div class="modal-backdrop" data-action="close-modal">
         <div class="modal-sheet">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-            <h3 style="font-family:var(--font-serif);font-size:1.35rem">Profil & Karakter 3D</h3>
+            <h3 style="font-family:var(--font-serif);font-size:1.35rem">Menu Profil</h3>
             <button class="icon-circle-btn" style="width:34px;height:34px" data-action="close-modal">✕</button>
           </div>
 
-          ${Avatar ? `
-          <div style="display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,rgba(124,58,237,.28),rgba(22,22,28,.85));border:1px solid rgba(182,146,246,.38);border-radius:22px;padding:12px 14px;margin-bottom:14px">
-            <div style="flex-shrink:0">${Avatar.renderAvatarSVG(myAv, { size: 78, pose: 'idle' })}</div>
+          <div class="prof-hero-card">
+            <button class="prof-hero-avatar-btn" data-action="profile-view" data-view="photo" title="Klik untuk Upload Foto Profil & Edit Nama">
+              ${prof.photoData
+                ? `<span class="prof-hero-photo-ring"><img src="${prof.photoData}" alt="${esc(prof.name)}" class="prof-photo-img" /></span>`
+                : (Avatar ? Avatar.renderAvatarSVG(myAv, { size: 78, pose: 'idle' }) : `<span class="avatar-dot" style="width:68px;height:68px;font-size:1.4rem;background:${esc(prof.color)}">${esc(initials(prof.name))}</span>`)}
+              <span class="prof-cam-badge">📷</span>
+            </button>
             <div style="flex:1;min-width:0">
-              <div style="font-weight:800;font-size:.98rem;margin-bottom:3px">${esc(prof.name)}</div>
-              <div style="font-size:.76rem;color:#fde047;font-weight:700;margin-bottom:6px">🪙 ${myCoins} Koin SKD • ${myRod.emoji} ${esc(myRod.name)}</div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px">
+                <strong style="font-size:1rem;color:#fff">${esc(prof.name)}</strong>
+                <span class="hl-pill ${accSess ? 'hl-green' : 'hl-lavender'}" style="font-size:.66rem;padding:2px 7px">
+                  ${accSess ? '🛡️ @' + esc(accSess.username.slice(0, 12)) : 'Mode Tamu'}
+                </span>
+              </div>
+              <div style="font-size:.74rem;color:#d4d4d8;margin-bottom:5px">Lv.${rpg.level} ${esc(rpg.title)} • ${esc(prof.target || 'Target CPNS 2026')}</div>
+              <div class="prog-track" style="height:6px;margin-bottom:7px"><div class="prog-fill" style="width:${rpg.pct}%;background:linear-gradient(90deg,#c084fc,#f472b6,#fde047)"></div></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:.73rem;font-weight:800;margin-bottom:8px">
+                <span style="color:#fde047">🪙 ${myCoins}</span>
+                <span style="color:#fb923c">🔥 ${streakDays} Hari</span>
+                <span style="color:#7dd3fc">${myRod.emoji} ${esc(myRod.name)}</span>
+              </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <button class="btn-accent" style="padding:7px 12px;font-size:.76rem" data-action="open-avatar">🎨 Karakter 3D</button>
-                <button class="btn-soft-dark" style="padding:7px 12px;font-size:.76rem;color:#fde047" data-action="open-achievements">🏆 Achievement</button>
+                <button class="btn-accent" style="padding:6px 11px;font-size:.74rem" data-action="profile-view" data-view="photo">📸 Upload Foto</button>
+                <button class="btn-soft-dark" style="padding:6px 10px;font-size:.74rem" data-action="open-avatar">🎨 Karakter</button>
               </div>
             </div>
-          </div>` : ''}
-
-          <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:12px">Beberapa orang bisa belajar di perangkat ini dengan progres & karakter 3D masing-masing secara offline.</p>
-
-          <div style="margin-bottom:16px">
-            ${state.profiles.map(p => `
-              <div class="profile-item ${p.id === prof.id ? 'active' : ''}">
-                <div style="display:flex;align-items:center;gap:10px;cursor:pointer;flex:1" data-action="switch-profile" data-id="${p.id}">
-                  ${Avatar ? `<span class="avatar-mini-badge">${Avatar.renderAvatarSVG(getProfileAvatar(p), { portrait: true, size: 34 })}</span>` : `<span class="avatar-dot" style="background:${esc(p.color)}">${esc(initials(p.name))}</span>`}
-                  <div>
-                    <div style="font-weight:700;font-size:.9rem">${esc(p.name)} ${p.id === prof.id ? '<span style="font-size:.72rem;color:#c4b5fd">(Aktif)</span>' : ''}</div>
-                    <div style="font-size:.75rem;color:var(--text-muted)">${esc(p.target)} • ${p.tryouts.length} Tryout • 🪙 ${getProfileCoins(p)}</div>
-                  </div>
-                </div>
-                ${state.profiles.length > 1 ? `<button class="btn-soft-dark" style="padding:5px 9px;font-size:.75rem;color:#fca5a5" data-action="delete-profile" data-id="${p.id}">Hapus</button>` : ''}
-              </div>
-            `).join('')}
           </div>
 
-          <div style="border-top:1px solid var(--border-subtle);padding-top:14px;margin-bottom:16px">
-            <div style="font-weight:700;font-size:.86rem;margin-bottom:8px">➕ Tambah Profil Pengguna Baru</div>
-            <input id="new-prof-name" class="input-field" placeholder="Nama pengguna (mis. Budi / Sinta)" />
-            <input id="new-prof-target" class="input-field" placeholder="Target formasi (mis. Kemenkeu / Pemda)" />
-            <div style="display:flex;gap:8px;margin:10px 0 12px">
-              ${colors.map((c, i) => `<button class="avatar-dot color-pick" data-color="${c}" style="background:${c};outline:${i === 0 ? '2px solid #fff' : 'none'};outline-offset:2px"></button>`).join('')}
-            </div>
-            <button class="btn-white" style="width:100%;justify-content:center" data-action="create-profile">Buat & Pakai Profil</button>
+          <div class="prof-menu-group-lbl">Akun, Privasi & Sosial</div>
+          <div class="prof-menu-group">
+            <button class="prof-menu-row" data-action="profile-view" data-view="photo">
+              <span class="prof-row-ico" style="background:rgba(244,114,182,.18);color:#f472b6">📸</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">Upload Foto & Edit Profil</span>
+                <span class="prof-row-sub">${prof.photoData ? 'Foto profil terpasang • Ubah nama & target' : 'Pasang foto dari galeri atau edit nama & target'}</span>
+              </span>
+              <span class="prof-row-chev">›</span>
+            </button>
+            <button class="prof-menu-row" data-action="open-account">
+              <span class="prof-row-ico" style="background:rgba(74,222,128,.16);color:#4ade80">🛡️</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">Akun & Keamanan</span>
+                <span class="prof-row-sub">${accSess ? 'Login aktif • Auto-Sync Cloud aman (RLS)' : 'Daftar / Login Google & Email biar data tak hilang'}</span>
+              </span>
+              <span class="prof-row-badge ${accSess ? 'ok' : 'warn'}">${accSess ? 'Aktif' : 'Belum'}</span>
+              <span class="prof-row-chev">›</span>
+            </button>
+            <button class="prof-menu-row" data-action="profile-view" data-view="privacy">
+              <span class="prof-row-ico" style="background:rgba(56,189,248,.18);color:#38bdf8">🔒</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">Privasi & Data Pribadi</span>
+                <span class="prof-row-sub">Atur visibilitas papan skor, teman & enkripsi akun</span>
+              </span>
+              <span class="prof-row-chev">›</span>
+            </button>
+            <button class="prof-menu-row" data-action="open-friends">
+              <span class="prof-row-ico" style="background:rgba(167,139,250,.18);color:#c4b5fd">👥</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">Teman & Kode Teman</span>
+                <span class="prof-row-sub">${accSess && accSess.friendCode ? 'Kode kamu: ' + esc(accSess.friendCode) : 'Tambah teman & adu skor bareng'}</span>
+              </span>
+              <span class="prof-row-chev">›</span>
+            </button>
+            <button class="prof-menu-row" data-action="open-vs-hub">
+              <span class="prof-row-ico" style="background:rgba(250,204,21,.16);color:#fde047">⚔️</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">VS Online 1v1 Live</span>
+                <span class="prof-row-sub">Duel cepat SKD real-time bareng teman</span>
+              </span>
+              <span class="prof-row-chev">›</span>
+            </button>
           </div>
 
-          <div style="border-top:1px solid var(--border-subtle);padding-top:14px">
-            <div style="font-weight:700;font-size:.86rem;margin-bottom:8px">💾 Backup & Pindah Perangkat Offline</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-              <button class="btn-soft-dark" style="flex:1;justify-content:center" data-action="export-json">Ekspor JSON</button>
-              <label class="btn-soft-dark" style="flex:1;justify-content:center;cursor:pointer">
-                Impor JSON
-                <input type="file" id="import-json-input" accept=".json" style="display:none" />
-              </label>
-            </div>
-            <button class="btn-soft-dark" style="width:100%;justify-content:center;color:#f9a8d4" data-action="open-about">✨ Tentang Pembuat (Heru Abilerdo)</button>
+          <div class="prof-menu-group-lbl">Koleksi & Belajar</div>
+          <div class="prof-menu-group">
+            <button class="prof-menu-row" data-action="open-achievements">
+              <span class="prof-row-ico" style="background:rgba(251,146,60,.18);color:#fb923c">🏆</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">Achievement & Kartu Share</span>
+                <span class="prof-row-sub">Lihat lencana, hadiah kostum & ekspor PNG</span>
+              </span>
+              <span class="prof-row-chev">›</span>
+            </button>
+            <button class="prof-menu-row" data-action="open-nip-card">
+              <span class="prof-row-ico" style="background:rgba(56,189,248,.18);color:#38bdf8">🖼️</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">Wallpaper Target NIP 2026</span>
+                <span class="prof-row-sub">Buat wallpaper HP motivasi dengan karaktermu</span>
+              </span>
+              <span class="prof-row-chev">›</span>
+            </button>
+            <button class="prof-menu-row" data-action="open-bookmarks-practice">
+              <span class="prof-row-ico" style="background:rgba(250,204,21,.16);color:#facc15">⭐</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">Soal Tersimpan (Bookmark)</span>
+                <span class="prof-row-sub">Latih ulang soal sulit yang kamu tandai</span>
+              </span>
+              <span class="prof-row-badge">${bmCount}</span>
+              <span class="prof-row-chev">›</span>
+            </button>
+          </div>
+
+          <div class="prof-menu-group-lbl">Pengaturan, Grafik & Bantuan</div>
+          <div class="prof-menu-group">
+            <button class="prof-menu-row" data-action="profile-view" data-view="setting">
+              <span class="prof-row-ico" style="background:rgba(148,163,184,.18);color:#cbd5e1">⚙️</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">Pengaturan & Kualitas Grafik</span>
+                <span class="prof-row-sub">Grafik Low / Medium / High, suara, huruf & tema</span>
+              </span>
+              <span class="prof-row-badge ${prefs.graphics === 'high' ? 'ok' : ''}">${gfxBadge}</span>
+              <span class="prof-row-chev">›</span>
+            </button>
+            <button class="prof-menu-row" data-action="profile-view" data-view="saran">
+              <span class="prof-row-ico" style="background:rgba(244,114,182,.18);color:#f472b6">💌</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">Kirim Saran & Lapor Bug</span>
+                <span class="prof-row-sub">Tulis ide fitur, koreksi soal, atau lapor kendala</span>
+              </span>
+              <span class="prof-row-chev">›</span>
+            </button>
+            <button class="prof-menu-row" data-action="profile-view" data-view="about">
+              <span class="prof-row-ico" style="background:rgba(99,102,241,.2);color:#a5b4fc">ℹ️</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">Tentang Aplikasi (About)</span>
+                <span class="prof-row-sub">Info pembuat Heru Abilerdo, versi & regulasi SKD</span>
+              </span>
+              <span class="prof-row-chev">›</span>
+            </button>
+            <a class="prof-menu-row" style="text-decoration:none" href="https://linktr.ee/cesacrochet?utm_source=linktree_profile_share&ltsid=bf3b070d-09e9-4bc8-94b6-d648ce55a86c" target="_blank" rel="noopener noreferrer">
+              <span class="prof-row-ico" style="background:rgba(244,114,182,.22);color:#f9a8d4">🧶</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title" style="color:#fbcfe8">Support Usaha Owner (Cesa Crochet)</span>
+                <span class="prof-row-sub">Dukung & pesan rajutan handmade lucu di Linktree kami 💖</span>
+              </span>
+              <span class="prof-row-badge" style="background:rgba(236,72,153,.24);color:#fbcfe8">Pesan ↗</span>
+            </a>
+            <button class="prof-menu-row" data-action="profile-view" data-view="accounts">
+              <span class="prof-row-ico" style="background:rgba(45,212,191,.16);color:#2dd4bf">🔄</span>
+              <span class="prof-row-body">
+                <span class="prof-row-title">Ganti Profil Lokal & Backup JSON</span>
+                <span class="prof-row-sub">${state.profiles.length} profil di perangkat ini • Ekspor/Impor</span>
+              </span>
+              <span class="prof-row-chev">›</span>
+            </button>
           </div>
         </div>
       </div>`;
@@ -6134,6 +9382,7 @@
     const root = document.getElementById('app');
 
     applyWebTheme(prof);
+    applyAppPrefs();
 
     const shouldAnim = withAnim === true || ui.animateNext;
     ui.animateNext = false;
@@ -6206,6 +9455,969 @@
         ui.tab = 'home';
       }
       render(true);
+    } else if (action === 'open-account') {
+      FX.play('tap');
+      ui.accountErr = '';
+      ui.accountInfo = '';
+      ui.accountBusy = false;
+      ui.modal = 'account';
+      render();
+    } else if (action === 'acc-tab') {
+      FX.play('tap');
+      ui.accountTab = el.dataset.tab || 'register';
+      ui.accountErr = '';
+      ui.accountInfo = '';
+      render();
+    } else if (action === 'acc-google' && Cloud) {
+      const r = Cloud.startGoogleLogin();
+      if (!r.ok) {
+        ui.accountErr = r.error || 'Gagal memulai Login Google.';
+        FX.play('wrong');
+        render();
+      }
+    } else if (action === 'acc-do-register' && Cloud) {
+      const name = ((document.getElementById('acc-reg-name') || {}).value || '').trim();
+      const email = ((document.getElementById('acc-reg-email') || {}).value || '').trim();
+      const p1 = (document.getElementById('acc-reg-pass') || {}).value || '';
+      const p2 = (document.getElementById('acc-reg-pass2') || {}).value || '';
+      if (p1 !== p2) {
+        ui.accountErr = 'Konfirmasi password tidak sama!';
+        FX.play('wrong');
+        render();
+        return;
+      }
+      ui.accountBusy = true;
+      ui.accountErr = '';
+      ui.accountInfo = '';
+      render();
+      Cloud.signUpEmail(email, p1, name, Storage.getActiveProfile()).then(res => {
+        ui.accountBusy = false;
+        if (!res.ok) {
+          ui.accountErr = res.error || 'Gagal mendaftar akun.';
+          FX.play('wrong');
+          render();
+          return;
+        }
+        if (res.needConfirm) {
+          ui.accountInfo = res.message;
+          ui.accountTab = 'login';
+          FX.play('correct');
+          render();
+          return;
+        }
+        Storage.mutateActiveProfile(pr => {
+          if (name) pr.name = name.slice(0, 40);
+          pr.accountUserId = res.session.userId;
+          pr.friendCode = res.session.friendCode;
+        });
+        FX.play('levelup');
+        FX.confetti(38);
+        showToast('🛡️ Akun aman berhasil dibuat & tersimpan di Cloud!');
+      });
+    } else if (action === 'acc-do-login' && Cloud) {
+      const email = ((document.getElementById('acc-log-email') || {}).value || '').trim();
+      const p = (document.getElementById('acc-log-pass') || {}).value || '';
+      ui.accountBusy = true;
+      ui.accountErr = '';
+      ui.accountInfo = '';
+      render();
+      Cloud.signInEmail(email, p).then(res => {
+        ui.accountBusy = false;
+        if (!res.ok) {
+          ui.accountErr = res.error || 'Gagal login.';
+          FX.play('wrong');
+          render();
+          return;
+        }
+        if (res.profile) {
+          const st = Storage.loadState();
+          const loaded = res.profile;
+          loaded.accountUserId = res.session.userId;
+          loaded.friendCode = res.session.friendCode;
+          const idx = st.profiles.findIndex(x => x.accountUserId === res.session.userId || x.id === loaded.id);
+          if (idx >= 0) st.profiles[idx] = loaded;
+          else st.profiles.push(loaded);
+          st.activeProfileId = loaded.id;
+          Storage.saveState(st);
+        } else {
+          Storage.mutateActiveProfile(pr => {
+            pr.accountUserId = res.session.userId;
+            pr.friendCode = res.session.friendCode;
+          });
+          Cloud.saveAccountToCloud(Storage.getActiveProfile());
+        }
+        ui.modal = null;
+        FX.play('levelup');
+        FX.confetti(34);
+        showToast('✅ Berhasil masuk! Seluruh datamu aman & tersinkronisasi.');
+      });
+    } else if (action === 'acc-reset-pass' && Cloud) {
+      const email = ((document.getElementById('acc-log-email') || {}).value || '').trim();
+      ui.accountBusy = true; ui.accountErr = ''; ui.accountInfo = ''; render();
+      Cloud.requestPasswordReset(email).then(res => {
+        ui.accountBusy = false;
+        if (!res.ok) { ui.accountErr = res.error; FX.play('wrong'); }
+        else { ui.accountInfo = res.message; FX.play('correct'); }
+        render();
+      });
+    } else if (action === 'acc-sync-now' && Cloud) {
+      ui.accountBusy = true; ui.accountErr = ''; ui.accountInfo = ''; render();
+      Cloud.saveAccountToCloud(Storage.getActiveProfile()).then(res => {
+        ui.accountBusy = false;
+        if (!res.ok) { ui.accountErr = res.error || 'Gagal menyimpan ke Cloud.'; FX.play('wrong'); render(); return; }
+        FX.play('correct');
+        showToast('☁️ Seluruh data aman tersimpan di Cloud!');
+      });
+    } else if (action === 'acc-pull-now' && Cloud) {
+      ui.accountBusy = true; ui.accountErr = ''; ui.accountInfo = ''; render();
+      Cloud.pullAccountFromCloud().then(res => {
+        ui.accountBusy = false;
+        if (!res.ok || !res.profile) { ui.accountErr = res.error || 'Gagal memuat Cloud.'; FX.play('wrong'); render(); return; }
+        const st = Storage.loadState();
+        const loaded = res.profile;
+        const sess = Cloud.getSession();
+        if (sess) { loaded.accountUserId = sess.userId; loaded.friendCode = sess.friendCode; }
+        const idx = st.profiles.findIndex(x => (sess && x.accountUserId === sess.userId) || x.id === loaded.id);
+        if (idx >= 0) st.profiles[idx] = loaded;
+        else st.profiles.push(loaded);
+        st.activeProfileId = loaded.id;
+        Storage.saveState(st);
+        FX.play('correct');
+        showToast('🔄 Data terbaru berhasil dimuat dari Cloud!');
+      });
+    } else if (action === 'acc-copy-key' && Cloud) {
+      const code = Cloud.encodeAccountKey(Storage.getActiveProfile());
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(() => showToast('🔑 Kunci Pemulihan AKUN26 disalin! Simpan di WA / Catatan HP-mu!'));
+      } else { prompt('Salin Kunci Pemulihan Akunmu:', code); }
+    } else if (action === 'acc-wa-key' && Cloud) {
+      const prof = Storage.getActiveProfile();
+      const code = Cloud.encodeAccountKey(prof);
+      const txt = `🔐 KUNCI PEMULIHAN AKUN CPNS MASTER 2026\n👤 Nama: ${prof.name}\n🪙 Koin: ${getProfileCoins(prof)} • 🐟 ${Object.keys(prof.fishDex || {}).length} Ikan • 💎 ${Object.keys(prof.oreDex || {}).length} Permata\n\nSimpan pesan ini! Untuk pulihkan data di HP baru, buka https://heruabilerdo21.github.io/cpns-master/ → 🛡️ Akun → Kode Offline → tempel kode di bawah:\n\n${code}`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+    } else if (action === 'acc-do-recover' && Cloud) {
+      const raw = (document.getElementById('acc-recover-in') || {}).value || '';
+      try {
+        const restored = Cloud.decodeAccountKey(raw);
+        const st = Storage.loadState();
+        const idx = st.profiles.findIndex(x => x.id === restored.id);
+        if (idx >= 0) st.profiles[idx] = restored;
+        else st.profiles.push(restored);
+        st.activeProfileId = restored.id;
+        Storage.saveState(st);
+        ui.modal = null;
+        FX.play('levelup');
+        FX.confetti(40);
+        showToast(`🛟 Berhasil memulihkan akun ${restored.name} (🪙 ${getProfileCoins(restored)})!`);
+      } catch (err) {
+        ui.accountErr = err.message || 'Kode pemulihan tidak valid.';
+        FX.play('wrong');
+        render();
+      }
+    } else if (action === 'acc-logout' && Cloud) {
+      Cloud.logoutAccount();
+      ui.accountErr = ''; ui.accountInfo = '';
+      FX.play('tap');
+      showToast('🚪 Berhasil keluar dengan aman.');
+    } else if (action === 'open-friends') {
+      FX.play('tap');
+      ui.friendsMsg = '';
+      ui.modal = 'friends';
+      if (Cloud && Cloud.getSession && Cloud.getSession()) {
+        ui.friendsLoading = true;
+        render();
+        Promise.all([
+          Cloud.fetchFriendsData(),
+          Cloud.fetchIncomingCheers ? Cloud.fetchIncomingCheers() : Promise.resolve([])
+        ]).then(([d, ch]) => {
+          ui.friendsLoading = false;
+          ui.friendsData = d;
+          ui.incomingCheers = Array.isArray(ch) ? ch : [];
+          render();
+        });
+      } else {
+        render();
+      }
+    } else if (action === 'fr-cheer' && Cloud) {
+      const uid = el.dataset.uid;
+      const fname = el.dataset.name || 'Teman';
+      const prof = Storage.getActiveProfile();
+      Cloud.sendFriendCheer(uid, prof.name).then(res => {
+        if (!res.ok) { FX.play('wrong'); showToast(res.error || 'Gagal kirim semangat.'); return; }
+        FX.play('correct');
+        showToast(`⚡ Energi Semangat (+15 🪙) terkirim ke ${fname}!`);
+      });
+    } else if (action === 'fr-claim-cheers' && Cloud) {
+      const ids = (ui.incomingCheers || []).map(c => c.id);
+      if (!ids.length) return;
+      Cloud.claimIncomingCheers(ids).then(res => {
+        if (res.ok) {
+          const gain = res.count * 15;
+          Storage.mutateActiveProfile(p => {
+            p.coins = getProfileCoins(p) + gain;
+            if (Expansion) Expansion.addSeasonXp(p, res.count * 10);
+          });
+          ui.incomingCheers = [];
+          FX.play('levelup');
+          FX.confetti(28);
+          showToast(`🎁 +${gain} 🪙 diklaim dari Energi Semangat teman!`);
+        }
+      });
+    } else if (action === 'visit-friend-room' && Expansion) {
+      const uid = el.dataset.uid;
+      const fr = ((ui.friendsData && ui.friendsData.accepted) || []).find(x => x.profile && x.profile.user_id === uid);
+      if (!fr) return;
+      FX.play('tap');
+      ui.visitingRoom = {
+        ownerName: fr.profile.nickname,
+        prof: {
+          name: fr.profile.nickname,
+          target: fr.profile.target || 'CPNS 2026',
+          avatar: fr.profile.avatar_json || null,
+          rankPoints: (fr.profile.online_wins || 0) * 35 + 120,
+          bossBadges: (fr.profile.rpg_level || 1) >= 3 ? ['b1', 'b2'] : ['b1'],
+          fishDex: { f1: 1, f2: 1, f3: 1, f4: 1, f5: 1 },
+          oreDex: { o1: 1, o2: 1, o3: 1 },
+          basecamp: { theme: 'studio_modern', ownedThemes: ['studio_modern'], items: ['desk_basic', 'pc_cat', 'poster_nip', 'bookshelf', 'aquarium', 'gem_case', 'trophy_rack', 'neon_strip'] }
+        }
+      };
+      ui.basecampShopOpen = false;
+      ui.modal = 'basecamp';
+      render();
+      startBasecampLoop(true);
+    } else if (action === 'open-dm-chat' && Cloud && Expansion) {
+      const sess = Cloud.getSession();
+      if (!sess) { showToast('Login akun dulu untuk chat!'); return; }
+      const uid = el.dataset.uid;
+      const fname = el.dataset.name || 'Teman';
+      ui.chatCtx = { type: 'dm', key: Expansion.makeDmChannelKey(sess.userId, uid), title: `DM • ${fname}` };
+      ui.chatMessages = [];
+      ui.chatLoading = true;
+      ui.modal = 'chat';
+      render();
+      Cloud.fetchChatMessages('dm', ui.chatCtx.key).then(msgs => {
+        ui.chatLoading = false;
+        ui.chatMessages = msgs;
+        render();
+        const box = document.getElementById('chat-feed-box');
+        if (box) box.scrollTop = box.scrollHeight;
+      });
+      startChatPolling();
+    } else if (action === 'open-squad-chat' && Cloud && Expansion) {
+      const sq = ui.squadData && ui.squadData.mySquad;
+      if (!sq) return;
+      ui.chatCtx = { type: 'squad', key: String(sq.id), title: `${sq.badge || '🏰'} Chat ${sq.name}` };
+      ui.chatMessages = [];
+      ui.chatLoading = true;
+      ui.modal = 'chat';
+      render();
+      Cloud.fetchChatMessages('squad', ui.chatCtx.key).then(msgs => {
+        ui.chatLoading = false;
+        ui.chatMessages = msgs;
+        render();
+        const box = document.getElementById('chat-feed-box');
+        if (box) box.scrollTop = box.scrollHeight;
+      });
+      startChatPolling();
+    } else if ((action === 'chat-send' || action === 'chat-send-sticker') && Cloud && Expansion && ui.chatCtx) {
+      const now = Date.now();
+      if (now - (ui.chatLastSentAt || 0) < 700) {
+        return;
+      }
+      let rawText = '';
+      if (action === 'chat-send-sticker') {
+        rawText = Expansion.CHAT_STICKERS[Number(el.dataset.idx)] || '';
+      } else {
+        const inp = document.getElementById('chat-msg-input');
+        rawText = inp ? inp.value : '';
+      }
+      const clean = Expansion.sanitizeChatMessage(rawText);
+      if (!clean) return;
+      ui.chatLastSentAt = now;
+      const prof = Storage.getActiveProfile();
+      Cloud.sendChatMessage(ui.chatCtx.type, ui.chatCtx.key, prof.name, clean).then(res => {
+        if (!res.ok) { FX.play('wrong'); showToast(res.error || 'Gagal kirim pesan.'); return; }
+        if (res.message) ui.chatMessages = [...(ui.chatMessages || []), res.message];
+        FX.play('tap');
+        render();
+        const box = document.getElementById('chat-feed-box');
+        if (box) box.scrollTop = box.scrollHeight;
+      });
+    } else if (action === 'open-season' && Expansion) {
+      FX.play('tap');
+      ui.modal = 'season';
+      render();
+    } else if (action === 'claim-season' && Expansion) {
+      const lv = Number(el.dataset.lv);
+      let res = null;
+      Storage.mutateActiveProfile(p => { res = Expansion.claimSeasonReward(p, lv); });
+      if (!res || !res.ok) { FX.play('wrong'); showToast((res && res.error) || 'Gagal klaim.'); return; }
+      FX.play('levelup');
+      FX.confetti(34);
+      showToast(`🎁 Hadiah Season Lv.${lv} diklaim: ${res.reward.label}!`);
+    } else if (action === 'equip-frame' && Expansion) {
+      const fid = el.dataset.id || 'none';
+      const prof = Storage.getActiveProfile();
+      const owned = Array.isArray(prof.ownedFrames) && prof.ownedFrames.length ? prof.ownedFrames : ['none'];
+      if (!owned.includes(fid)) {
+        FX.play('wrong');
+        showToast('🔒 Bingkai masih terkunci! Naikkan level Season Pass untuk membukanya.');
+        return;
+      }
+      Storage.mutateActiveProfile(p => { p.activeFrame = fid; });
+      FX.play('correct');
+      showToast('🖼️ Bingkai Foto Profil berhasil dipasang!');
+    } else if (action === 'open-basecamp' && Expansion) {
+      FX.play('tap');
+      ui.visitingRoom = null;
+      ui.basecampShopOpen = false;
+      ui.modal = 'basecamp';
+      render();
+      startBasecampLoop(true);
+    } else if (action === 'bc-exit') {
+      FX.play('tap');
+      stopBasecampLoop();
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+      ui.modal = null;
+      ui.basecampShopOpen = false;
+      render();
+    } else if (action === 'bc-toggle-shop') {
+      FX.play('tap');
+      ui.basecampShopOpen = !ui.basecampShopOpen;
+      render();
+      startBasecampLoop(false);
+    } else if (action === 'bc-fullscreen') {
+      FX.play('tap');
+      const shell = document.getElementById('bc-fs-shell') || document.documentElement;
+      if (!document.fullscreenElement && shell.requestFullscreen) {
+        shell.requestFullscreen().catch(() => showToast('Mode layar penuh sudah aktif di viewport!'));
+      } else if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } else if (action === 'bc-interact') {
+      const sp = bcWalk.nearSpot;
+      if (!sp) return;
+      FX.play('tap');
+      if (sp.action === 'open-shop') {
+        ui.basecampShopOpen = true;
+        render();
+        startBasecampLoop(false);
+      } else if (sp.action === 'info') {
+        showToast(`${sp.emoji} ${sp.label}`);
+      } else if (sp.action === 'sims-rest') {
+        Storage.mutateActiveProfile(p => {
+          const cur = Town ? Town.getSimsStatus(p) : { energy: 100, mood: 100, lastCoffeeDay: '' };
+          cur.energy = 100;
+          cur.mood = 100;
+          p.sims = cur;
+        });
+        FX.play('levelup');
+        FX.confetti(20);
+        showToast('🛏️ Istirahat nyenyak! Energi ⚡100% & Mood 😊100% penuh!');
+        render();
+        startBasecampLoop(false);
+      } else if (sp.action === 'sims-coffee') {
+        const todayKey = new Date().toISOString().slice(0, 10);
+        let gotBonus = false;
+        Storage.mutateActiveProfile(p => {
+          const cur = Town ? Town.getSimsStatus(p) : { energy: 100, mood: 100, lastCoffeeDay: '' };
+          cur.energy = 100;
+          cur.mood = 100;
+          if (cur.lastCoffeeDay !== todayKey) {
+            cur.lastCoffeeDay = todayKey;
+            p.coins = getProfileCoins(p) + 25;
+            gotBonus = true;
+          }
+          p.sims = cur;
+        });
+        FX.play(gotBonus ? 'levelup' : 'correct');
+        if (gotBonus) FX.confetti(22);
+        showToast(gotBonus ? '☕ Kopi Pejuang diseduh! +25 🪙 Bonus Harian & Mood Penuh!' : '☕ Kopi hangat menyegarkan! Energi & Mood penuh 100%!');
+        render();
+        startBasecampLoop(false);
+      } else {
+        stopBasecampLoop();
+        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        ui.modal = null;
+        if (sp.action === 'go-tryout') { ui.tab = 'tryout'; render(true); }
+        else if (sp.action === 'go-study') { ui.tab = 'study'; render(true); }
+        else if (sp.action === 'go-town' && Town) {
+          if (!ui.townPlayers || !ui.townPlayers.length) ui.townPlayers = getFallbackTownNeighbors();
+          ui.modal = 'town'; ui.townChatOpen = false; ui.townShopOpen = false;
+          render(); startTownLoop(true);
+        }
+        else if (sp.action === 'go-fishing') { startFishingGame(); }
+        else if (sp.action === 'go-mining') { startMiningGame(); }
+        else if (sp.action === 'go-ach') { ui.modal = 'achievements'; render(); }
+        else if (sp.action === 'go-vs') { ui.modal = 'vsHub'; render(); }
+        else if (sp.action === 'go-avatar') {
+          const p = Storage.getActiveProfile();
+          ui.avatarDraft = Avatar ? Avatar.normalizeAvatar(p.avatar) : null;
+          ui.modal = 'avatar';
+          render();
+        }
+      }
+    } else if (action === 'bc-tab') {
+      FX.play('tap');
+      ui.basecampTab = el.dataset.val === 'themes' ? 'themes' : el.dataset.val === 'house' ? 'house' : 'items';
+      render();
+      startBasecampLoop(false);
+    } else if (action === 'bc-open-upgrade') {
+      FX.play('tap');
+      ui.basecampShopOpen = true;
+      ui.basecampTab = 'house';
+      render();
+      startBasecampLoop(false);
+    } else if (action === 'bc-buy-theme' && Expansion) {
+      const tid = el.dataset.id;
+      const t = Expansion.ROOM_THEMES.find(x => x.id === tid);
+      if (!t) return;
+      const prof = Storage.getActiveProfile();
+      const bc = Expansion.getBasecamp(prof);
+      if (bc.ownedThemes.includes(tid)) {
+        Storage.mutateActiveProfile(p => {
+          const cur = Expansion.getBasecamp(p);
+          cur.theme = tid;
+          p.basecamp = cur;
+        });
+        FX.play('tap');
+        showToast(`🎨 Tema kamar "${t.name}" dipakai!`);
+        startBasecampLoop(false);
+      } else {
+        if (getProfileCoins(prof) < t.price) { FX.play('wrong'); showToast(`🪙 Koin belum cukup (butuh ${t.price} 🪙)!`); return; }
+        Storage.mutateActiveProfile(p => {
+          p.coins = getProfileCoins(p) - t.price;
+          const cur = Expansion.getBasecamp(p);
+          cur.ownedThemes.push(tid);
+          cur.theme = tid;
+          p.basecamp = cur;
+        });
+        FX.play('unlock');
+        FX.confetti(30);
+        showToast(`🏡 Berhasil membeli & memasang ${t.name}!`);
+        startBasecampLoop(false);
+      }
+    } else if (action === 'bc-buy-item' && Expansion) {
+      const iid = el.dataset.id;
+      const it = Expansion.ROOM_ITEMS.find(x => x.id === iid);
+      if (!it) return;
+      const prof = Storage.getActiveProfile();
+      const bc = Expansion.getBasecamp(prof);
+      const owned = bc.items.includes(iid);
+      if (owned) {
+        const curLv = (bc.itemLevels && bc.itemLevels[iid]) || 1;
+        if (curLv >= 3) {
+          showToast(`👑 ${it.name} sudah Level Maksimal (★★★ Lv.3)!`);
+          return;
+        }
+        const cost = Expansion.getItemUpgradeCost(it.price, curLv);
+        if (getProfileCoins(prof) < cost) { FX.play('wrong'); showToast(`🪙 Koin belum cukup untuk upgrade Lv.${curLv + 1} (butuh ${cost} 🪙)!`); return; }
+        Storage.mutateActiveProfile(p => {
+          p.coins = getProfileCoins(p) - cost;
+          const cur = Expansion.getBasecamp(p);
+          cur.itemLevels[iid] = curLv + 1;
+          p.basecamp = cur;
+        });
+        FX.play('levelup');
+        FX.confetti(34);
+        showToast(`✨ ${it.name} di-upgrade ke ${'★'.repeat(curLv + 1)} Lv.${curLv + 1}!`);
+        render();
+        startBasecampLoop(false);
+        return;
+      }
+      if (getProfileCoins(prof) < it.price) { FX.play('wrong'); showToast(`🪙 Koin belum cukup (butuh ${it.price} 🪙)!`); return; }
+      Storage.mutateActiveProfile(p => {
+        p.coins = getProfileCoins(p) - it.price;
+        const cur = Expansion.getBasecamp(p);
+        cur.items.push(iid);
+        cur.itemLevels[iid] = 1;
+        p.basecamp = cur;
+      });
+      FX.play('unlock');
+      FX.confetti(26);
+      showToast(`🏡 ${it.name} terpasang rapi di kamarmu!`);
+      render();
+      startBasecampLoop(false);
+    } else if (action === 'bc-toggle-place' && Expansion) {
+      const iid = el.dataset.id;
+      const it = Expansion.ROOM_ITEMS.find(x => x.id === iid);
+      if (!it) return;
+      let nowHidden = false;
+      Storage.mutateActiveProfile(p => {
+        const cur = Expansion.getBasecamp(p);
+        if (!cur.items.includes(iid)) return;
+        const h = Array.isArray(cur.hiddenItems) ? [...cur.hiddenItems] : [];
+        const idx = h.indexOf(iid);
+        if (idx >= 0) { h.splice(idx, 1); nowHidden = false; }
+        else { h.push(iid); nowHidden = true; }
+        cur.hiddenItems = h;
+        p.basecamp = cur;
+      });
+      FX.play('tap');
+      showToast(nowHidden ? `📦 ${it.name} disimpan sementara ke gudang.` : `👁️ ${it.name} dipasang kembali ke kamarmu!`);
+      render();
+      startBasecampLoop(false);
+    } else if (action === 'open-squad' && Cloud) {
+      FX.play('tap');
+      ui.squadMsg = '';
+      ui.modal = 'squad';
+      if (Cloud.getSession && Cloud.getSession()) {
+        ui.squadLoading = true;
+        render();
+        Cloud.fetchMySquadAndTop().then(d => {
+          ui.squadLoading = false;
+          ui.squadData = d;
+          render();
+        });
+      } else {
+        render();
+      }
+    } else if (action === 'sq-pick-badge') {
+      ui.squadBadge = el.dataset.val || '🏰';
+      render();
+    } else if (action === 'sq-create' && Cloud) {
+      const name = ((document.getElementById('sq-name-in') || {}).value || '').trim();
+      const motto = ((document.getElementById('sq-motto-in') || {}).value || '').trim();
+      const prof = Storage.getActiveProfile();
+      ui.squadLoading = true; ui.squadMsg = ''; render();
+      Cloud.createSquad(name, ui.squadBadge, motto, prof.name).then(res => {
+        if (!res.ok) { ui.squadLoading = false; ui.squadMsg = res.error || 'Gagal membuat Squad.'; FX.play('wrong'); render(); return; }
+        FX.play('levelup'); FX.confetti(36);
+        Cloud.fetchMySquadAndTop().then(d => { ui.squadLoading = false; ui.squadData = d; render(); showToast(`🏰 Squad "${res.squad.name}" (${res.squad.squad_code}) berhasil dibuat!`); });
+      });
+    } else if (action === 'sq-join' && Cloud) {
+      const code = ((document.getElementById('sq-join-in') || {}).value || '').trim();
+      const prof = Storage.getActiveProfile();
+      ui.squadLoading = true; ui.squadMsg = ''; render();
+      Cloud.joinSquadByCode(code, prof.name).then(res => {
+        if (!res.ok) { ui.squadLoading = false; ui.squadMsg = res.error || 'Gagal gabung Squad.'; FX.play('wrong'); render(); return; }
+        FX.play('levelup'); FX.confetti(28);
+        Cloud.fetchMySquadAndTop().then(d => { ui.squadLoading = false; ui.squadData = d; render(); showToast(`🎉 Berhasil bergabung ke Squad ${res.squad.name}!`); });
+      });
+    } else if (action === 'sq-copy-code') {
+      const sq = ui.squadData && ui.squadData.mySquad;
+      if (sq && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(sq.squad_code).then(() => showToast(`📋 Kode Squad ${sq.squad_code} disalin!`));
+      }
+    } else if (action === 'sq-leave' && Cloud) {
+      const sq = ui.squadData && ui.squadData.mySquad;
+      if (!sq) return;
+      Cloud.leaveSquad(sq.id).then(() => {
+        FX.play('tap');
+        Cloud.fetchMySquadAndTop().then(d => { ui.squadData = d; render(); showToast('🚪 Kamu keluar dari Squad.'); });
+      });
+    } else if (action === 'sq-claim-chest') {
+      const wk = Storage.todayKey().slice(0, 7);
+      Storage.mutateActiveProfile(p => {
+        p.claimedSquadWeek = wk;
+        p.coins = getProfileCoins(p) + 250;
+        if (Expansion) Expansion.addSeasonXp(p, 120);
+      });
+      FX.play('win'); FX.confetti(48);
+      showToast('🎁 Peti Squad diklaim: +250 🪙 & +120 Season XP!');
+    } else if (action === 'open-doctor' && Expansion) {
+      FX.play('tap');
+      ui.modal = 'doctor';
+      render();
+    } else if (action === 'doctor-start-drill' && Expansion) {
+      const prof = Storage.getActiveProfile();
+      const rep = Expansion.analyzeWeaknesses(prof, ALL_QUESTIONS);
+      ui.modal = null;
+      ui.tab = 'learn';
+      ui.learnSub = 'practice';
+      ui.practiceSession = {
+        questionIds: rep.prescriptionIds,
+        currentIndex: 0,
+        answers: {},
+        submitted: {},
+        earnedTotal: 0,
+        finished: false
+      };
+      FX.play('unlock');
+      showToast('🩺 Terapi 10 Soal Kelemahan dimulai! Semangat sembuhkan akurasimu!');
+      render(true);
+    } else if (action === 'start-game-survival') {
+      startSurvivalGame();
+    } else if (action === 'ans-survival') {
+      answerSurvivalQ(Number(el.dataset.idx));
+    } else if (action === 'surv-lifeline') {
+      useSurvivalLifeline(el.dataset.kind);
+    } else if (action === 'start-game-gardening') {
+      stopTownLoop();
+      stopBasecampLoop();
+      startGardeningGame();
+    } else if (action === 'garden-plant') {
+      plantGardeningSeed(el.dataset.fert === '1');
+    } else if (action === 'ans-gardening') {
+      answerGardeningQ(Number(el.dataset.idx));
+    } else if (action === 'garden-next') {
+      if (ui.game && ui.game.type === 'gardening') {
+        ui.game.phase = 'plant';
+        ui.game.q = null;
+        ui.game.picked = null;
+        render(true);
+      }
+    } else if (action === 'open-town' || action === 'open-town-garden') {
+      if (!Town) return;
+      FX.play('tap');
+      stopBasecampLoop();
+      stopGameTimers();
+      ui.game = null;
+      ui.modal = 'town';
+      ui.townChatOpen = false;
+      ui.townFriendsOpen = false;
+      ui.townShopOpen = action === 'open-town-garden';
+      if (action === 'open-town-garden') ui.townShopTab = 'garden';
+      if (!ui.townPlayers || !ui.townPlayers.length) ui.townPlayers = getFallbackTownNeighbors();
+      if (Cloud && Cloud.getSession && Cloud.getSession() && Cloud.isOnline()) {
+        Cloud.fetchFriendsData().then(d => { ui.friendsData = d; }).catch(() => {});
+      }
+      render();
+      startTownLoop(true);
+    } else if (action === 'town-exit') {
+      FX.play('tap');
+      stopTownLoop();
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      ui.modal = null;
+      ui.townShopOpen = false;
+      ui.townChatOpen = false;
+      render();
+    } else if (action === 'town-fullscreen') {
+      FX.play('tap');
+      const shell = document.getElementById('town-fs-shell') || document.documentElement;
+      if (!document.fullscreenElement && shell.requestFullscreen) {
+        shell.requestFullscreen().catch(() => showToast('Layar penuh sudah aktif!'));
+      } else if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } else if (action === 'cycle-world-time' && Town) {
+      FX.play('tap');
+      const seq = ['auto', 'morning', 'day', 'sunset', 'night'];
+      const curIdx = seq.indexOf(ui.worldTimeOverride || 'auto');
+      ui.worldTimeOverride = seq[(curIdx + 1) % seq.length];
+      const tod = Town.getRealTimePhase(ui.worldTimeOverride);
+      showToast(tod.isAuto ? `🕒 Waktu Otomatis mengikuti jam dunia nyata (${tod.clockStr} • ${tod.label})` : `${tod.emoji} Preview Suasana ${tod.label}!`);
+      if (ui.modal === 'town') startTownLoop(false);
+      else if (ui.modal === 'basecamp') startBasecampLoop(false);
+    } else if (action === 'town-toggle-shop') {
+      FX.play('tap');
+      ui.townShopOpen = !ui.townShopOpen;
+      if (ui.townShopOpen) { ui.townChatOpen = false; ui.townFriendsOpen = false; }
+      render();
+      startTownLoop(false);
+    } else if (action === 'town-toggle-friends') {
+      FX.play('tap');
+      ui.townFriendsOpen = !ui.townFriendsOpen;
+      if (ui.townFriendsOpen) {
+        ui.townShopOpen = false; ui.townChatOpen = false;
+        if (Cloud && Cloud.getSession && Cloud.getSession() && Cloud.isOnline()) {
+          Cloud.fetchFriendsData().then(d => { ui.friendsData = d; if (ui.modal === 'town' && ui.townFriendsOpen) { render(); startTownLoop(false); } }).catch(() => {});
+        }
+      }
+      render();
+      startTownLoop(false);
+    } else if (action === 'town-open-add-friends') {
+      stopTownLoop();
+      ui.townFriendsOpen = false;
+      ui.modal = 'friends';
+      render();
+      if (Cloud && Cloud.getSession && Cloud.getSession()) {
+        Cloud.fetchFriendsData().then(d => { ui.friendsData = d; render(); });
+      }
+    } else if (action === 'town-visit-player' && Expansion) {
+      const uid = el.dataset.uid;
+      const frObj = ((ui.friendsData && ui.friendsData.accepted) || []).find(x => x.profile && x.profile.user_id === uid);
+      const tpObj = (ui.townPlayers || []).find(p => String(p.user_id) === String(uid));
+      const ownerName = (frObj && frObj.profile.nickname) || (tpObj && tpObj.nickname) || 'Teman';
+      const ownerAv = (frObj && frObj.profile.avatar_json) || (tpObj && tpObj.avatar_json) || null;
+      const ownerLv = (tpObj && tpObj.house_level) || (frObj && frObj.profile.rpg_level) || 2;
+      const themePick = ['kamar_kos', 'studio_modern', 'perpustakaan_emas', 'kamar_sakura', 'penthouse_asn'][ownerLv % 5];
+      FX.play('unlock');
+      stopTownLoop();
+      ui.townFriendsOpen = false;
+      ui.basecampShopOpen = false;
+      const safeLv = Math.max(1, Math.min(5, Number(ownerLv) || 2));
+      const visitItems = safeLv >= 4
+        ? ['desk_basic', 'pc_cat', 'sofa_cozy', 'poster_nip', 'bookshelf', 'indoor_plants', 'coffee_bar', 'trophy_rack', 'aquarium', 'gem_case', 'neon_strip']
+        : safeLv >= 2
+          ? ['desk_basic', 'pc_cat', 'sofa_cozy', 'bookshelf', 'indoor_plants', 'coffee_bar', 'aquarium']
+          : ['desk_basic', 'pc_cat', 'bookshelf', 'poster_nip'];
+      const visitItemLevels = {};
+      visitItems.forEach(k => { visitItemLevels[k] = safeLv >= 5 ? 3 : safeLv >= 3 ? 2 : 1; });
+      ui.visitingRoom = {
+        ownerName,
+        prof: {
+          name: ownerName,
+          target: (frObj && frObj.profile.target) || 'CPNS 2026',
+          avatar: ownerAv,
+          town: { houseLevel: safeLv, yardItems: [], garden: [null, null, null, null, null, null] },
+          rankPoints: (frObj && frObj.profile.online_wins ? frObj.profile.online_wins * 35 + 120 : 180),
+          bossBadges: safeLv >= 3 ? ['b1', 'b2'] : ['b1'],
+          fishDex: { f1: 1, f2: 1, f3: 1, f4: 1, f5: 1, f6: 1 },
+          oreDex: { o1: 1, o2: 1, o3: 1, o4: 1 },
+          basecamp: { theme: themePick, ownedThemes: [themePick], items: visitItems, itemLevels: visitItemLevels }
+        }
+      };
+      ui.modal = 'basecamp';
+      render();
+      startBasecampLoop(true);
+      showToast(`🚪 Karaktermu masuk mengunjungi rumah ${ownerName} (Lv.${safeLv})!`);
+    } else if (action === 'town-toggle-chat') {
+      FX.play('tap');
+      ui.townChatOpen = !ui.townChatOpen;
+      if (ui.townChatOpen) { ui.townShopOpen = false; ui.townFriendsOpen = false; }
+      render();
+      startTownLoop(false);
+      const box = document.getElementById('town-chat-feed');
+      if (box) box.scrollTop = box.scrollHeight;
+    } else if (action === 'town-shop-tab') {
+      FX.play('tap');
+      ui.townShopTab = el.dataset.val || 'house';
+      render();
+      startTownLoop(false);
+    } else if (action === 'town-pick-plot') {
+      FX.play('tap');
+      ui.townSelectedPlot = Number(el.dataset.idx) || 0;
+      render();
+      startTownLoop(false);
+    } else if (action === 'town-upgrade-house' && Town) {
+      const targetLv = Number(el.dataset.lv);
+      const h = Town.getHouseInfo(targetLv);
+      const prof = Storage.getActiveProfile();
+      const td = Town.getTownData(prof);
+      if (td.houseLevel >= targetLv) { showToast(`✅ Rumah Lv.${targetLv} sudah kamu miliki!`); return; }
+      if (targetLv !== td.houseLevel + 1) { FX.play('wrong'); showToast(`Upgrade dulu ke Lv.${td.houseLevel + 1} secara bertahap!`); return; }
+      if (getProfileCoins(prof) < h.price) { FX.play('wrong'); showToast(`🪙 Koin belum cukup (butuh ${h.price.toLocaleString('id-ID')} 🪙)!`); return; }
+      Storage.mutateActiveProfile(p => {
+        p.coins = getProfileCoins(p) - h.price;
+        const cur = Town.getTownData(p);
+        cur.houseLevel = targetLv;
+        p.town = cur;
+        if (Expansion) Expansion.addSeasonXp(p, 80);
+      });
+      FX.play('levelup'); FX.confetti(48);
+      showToast(`🏰 Rumahmu berubah wujud ke Lv.${targetLv} ${h.name}! Ruangan makin besar & mewah!`);
+      syncTownOnlineNow();
+      if (ui.modal === 'basecamp') {
+        render();
+        startBasecampLoop(true);
+      } else {
+        startTownLoop(false);
+      }
+    } else if (action === 'town-buy-yard' && Town) {
+      const yid = el.dataset.id;
+      const it = Town.YARD_ITEMS.find(x => x.id === yid);
+      if (!it) return;
+      const prof = Storage.getActiveProfile();
+      const td = Town.getTownData(prof);
+      if (td.yardItems.includes(yid)) {
+        const curLv = (td.yardLevels && td.yardLevels[yid]) || 1;
+        if (curLv >= 3) {
+          showToast(`👑 ${it.name} sudah Level Maksimal (★★★ Lv.3)!`);
+          return;
+        }
+        const cost = Town.getYardUpgradeCost(it.price, curLv);
+        if (getProfileCoins(prof) < cost) { FX.play('wrong'); showToast(`🪙 Koin belum cukup untuk upgrade Lv.${curLv + 1} (butuh ${cost} 🪙)!`); return; }
+        Storage.mutateActiveProfile(p => {
+          p.coins = getProfileCoins(p) - cost;
+          const cur = Town.getTownData(p);
+          cur.yardLevels[yid] = curLv + 1;
+          p.town = cur;
+        });
+        FX.play('levelup'); FX.confetti(34);
+        showToast(`✨ ${it.name} di-upgrade ke ${'★'.repeat(curLv + 1)} Lv.${curLv + 1}!`);
+        render();
+        startTownLoop(false);
+        return;
+      }
+      if (getProfileCoins(prof) < it.price) { FX.play('wrong'); showToast(`🪙 Koin belum cukup (butuh ${it.price} 🪙)!`); return; }
+      Storage.mutateActiveProfile(p => {
+        p.coins = getProfileCoins(p) - it.price;
+        const cur = Town.getTownData(p);
+        cur.yardItems.push(yid);
+        cur.yardLevels[yid] = 1;
+        p.town = cur;
+      });
+      FX.play('unlock'); FX.confetti(28);
+      showToast(`🪴 ${it.name} terpasang rapi di halaman rumahmu!`);
+      render();
+      startTownLoop(false);
+    } else if (action === 'town-buy-flower' && Town) {
+      const fid = el.dataset.id;
+      const fl = Town.getFlower(fid);
+      if (!fl || fl.buyPrice <= 0) return;
+      const prof = Storage.getActiveProfile();
+      if (getProfileCoins(prof) < fl.buyPrice) { FX.play('wrong'); showToast(`🪙 Koin belum cukup (${fl.buyPrice} 🪙)!`); return; }
+      Storage.mutateActiveProfile(p => {
+        p.coins = getProfileCoins(p) - fl.buyPrice;
+        if (!p.flowerBag) p.flowerBag = {};
+        if (!p.flowerDex) p.flowerDex = {};
+        p.flowerBag[fid] = (p.flowerBag[fid] || 0) + 1;
+        p.flowerDex[fid] = (p.flowerDex[fid] || 0) + 1;
+      });
+      FX.play('correct');
+      showToast(`${fl.emoji} Membeli 1× ${fl.name} — masuk Tas Bunga!`);
+      startTownLoop(false);
+    } else if (action === 'town-sell-flower' && Town) {
+      const fid = el.dataset.id;
+      const fl = Town.getFlower(fid);
+      const prof = Storage.getActiveProfile();
+      if (!prof.flowerBag || (prof.flowerBag[fid] || 0) <= 0) return;
+      Storage.mutateActiveProfile(p => {
+        p.flowerBag[fid] = Math.max(0, (p.flowerBag[fid] || 1) - 1);
+        p.coins = getProfileCoins(p) + fl.sellPrice;
+      });
+      FX.play('correct');
+      showToast(`🪙 Menjual ${fl.emoji} ${fl.name} (+${fl.sellPrice} 🪙)!`);
+      startTownLoop(false);
+    } else if (action === 'town-plant-plot' && Town) {
+      const fid = el.dataset.id;
+      const idx = ui.townSelectedPlot || 0;
+      const fl = Town.getFlower(fid);
+      const prof = Storage.getActiveProfile();
+      const td = Town.getTownData(prof);
+      if (!prof.flowerBag || (prof.flowerBag[fid] || 0) <= 0) return;
+      if (idx >= Town.getHouseInfo(td.houseLevel).plots) { showToast('🔒 Petak masih terkunci! Upgrade rumahmu dulu.'); return; }
+      Storage.mutateActiveProfile(p => {
+        const cur = Town.getTownData(p);
+        const prevFid = cur.garden[idx];
+        if (prevFid) p.flowerBag[prevFid] = (p.flowerBag[prevFid] || 0) + 1;
+        p.flowerBag[fid] = Math.max(0, (p.flowerBag[fid] || 1) - 1);
+        cur.garden[idx] = fid;
+        p.town = cur;
+      });
+      FX.play('levelup'); FX.confetti(22);
+      showToast(`🌷 ${fl.emoji} ${fl.name} berhasil ditanam di Petak #${idx + 1}!`);
+      startTownLoop(false);
+    } else if ((action === 'town-chat-send' || action === 'town-chat-sticker') && Expansion) {
+      const now = Date.now();
+      if (now - (ui.chatLastSentAt || 0) < 700) return;
+      let raw = '';
+      const inp = document.getElementById('town-chat-input');
+      if (action === 'town-chat-sticker') raw = Expansion.CHAT_STICKERS[Number(el.dataset.idx)] || '';
+      else raw = inp ? inp.value : '';
+      const clean = Expansion.sanitizeChatMessage(raw);
+      if (!clean) return;
+      if (inp && action === 'town-chat-send') { inp.value = ''; inp.focus(); }
+      ui.chatLastSentAt = now;
+      const prof = Storage.getActiveProfile();
+      const sess = Cloud && Cloud.getSession ? Cloud.getSession() : null;
+      const localMsg = { sender_id: sess ? sess.userId : 'me', sender_name: prof.name, body: clean };
+      ui.townChatMsgs = [...(ui.townChatMsgs || []), localMsg].slice(-40);
+      // Instant DOM bubble (auto-hides in 4.5s) + instant chat feed update (0ms wait!)
+      showMyTownBubble(clean);
+      patchTownChatFeedDOM();
+      FX.play('tap');
+      if (Cloud && sess && Cloud.isOnline()) {
+        Cloud.sendChatMessage('town', 'main_plaza', prof.name, clean).catch(() => {});
+        Cloud.upsertTownPresence(prof, townWalk.x, townWalk.y, clean).catch(() => {});
+      }
+    } else if (action === 'town-interact') {
+      const sp = townWalk.nearSpot;
+      if (!sp) return;
+      FX.play('tap');
+      if (sp.action === 'enter-house') {
+        stopTownLoop();
+        ui.visitingRoom = null;
+        ui.basecampShopOpen = false;
+        ui.modal = 'basecamp';
+        render();
+        startBasecampLoop(true);
+      } else if (sp.action === 'open-garden') {
+        ui.townShopOpen = true; ui.townChatOpen = false; ui.townFriendsOpen = false; ui.townShopTab = 'garden';
+        render(); startTownLoop(false);
+      } else if (sp.action === 'open-friend-houses') {
+        ui.townFriendsOpen = true; ui.townShopOpen = false; ui.townChatOpen = false;
+        render(); startTownLoop(false);
+      } else if (sp.action === 'open-town-shop') {
+        ui.townShopOpen = true; ui.townChatOpen = false; ui.townFriendsOpen = false; ui.townShopTab = 'house';
+        render(); startTownLoop(false);
+      } else if (sp.action === 'focus-chat') {
+        ui.townChatOpen = true; ui.townShopOpen = false; ui.townFriendsOpen = false;
+        render(); startTownLoop(false);
+      } else if (sp.action === 'play-gardening') {
+        stopTownLoop();
+        startGardeningGame();
+      } else if (sp.action === 'open-vs') {
+        stopTownLoop();
+        ui.modal = 'vsHub';
+        render();
+      }
+    } else if (action === 'fr-refresh' && Cloud) {
+      ui.friendsLoading = true; render();
+      Cloud.fetchFriendsData().then(d => { ui.friendsLoading = false; ui.friendsData = d; render(); });
+    } else if (action === 'fr-copy-code' && Cloud) {
+      const sess = Cloud.getSession();
+      const code = (sess && sess.friendCode) || '';
+      if (code && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(() => showToast(`📋 Kode Teman ${code} disalin!`));
+      } else showToast(`Kode Temanmu: ${code}`);
+    } else if (action === 'fr-share-code' && Cloud) {
+      const sess = Cloud.getSession();
+      const prof = Storage.getActiveProfile();
+      const code = (sess && sess.friendCode) || '';
+      const txt = `👥 Ayo berteman & duel SKD CPNS 2026 bareng ${prof.name}!\n🔑 Kode Temanku: *${code}*\n\nBuka https://heruabilerdo21.github.io/cpns-master/ → 👥 Teman → Tambah Teman pakai kode di atas!`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+    } else if (action === 'fr-send-req' && Cloud) {
+      const q = ((document.getElementById('fr-add-input') || {}).value || '').trim();
+      Cloud.sendFriendRequest(q).then(res => {
+        if (!res.ok) { ui.friendsMsg = '⚠️ ' + (res.error || 'Gagal.'); FX.play('wrong'); render(); return; }
+        ui.friendsMsg = `✅ Permintaan teman terkirim ke ${res.target.nickname}!`;
+        FX.play('correct');
+        Cloud.fetchFriendsData().then(d => { ui.friendsData = d; render(); });
+      });
+    } else if (action === 'fr-accept' && Cloud) {
+      Cloud.acceptFriendRequest(el.dataset.id).then(res => {
+        if (res.ok) { FX.play('unlock'); FX.confetti(20); ui.friendsMsg = '🎉 Pertemanan diterima!'; }
+        Cloud.fetchFriendsData().then(d => { ui.friendsData = d; render(); });
+      });
+    } else if (action === 'fr-remove' && Cloud) {
+      Cloud.removeFriendship(el.dataset.id).then(() => {
+        FX.play('tap');
+        Cloud.fetchFriendsData().then(d => { ui.friendsData = d; render(); });
+      });
+    } else if (action === 'open-vs-hub') {
+      FX.play('tap');
+      ui.vsErr = ''; ui.vsBusy = false;
+      ui.modal = 'vsHub';
+      render();
+    } else if (action === 'vs-set-mode') {
+      FX.play('tap');
+      ui.vsMode = el.dataset.val === 'classic' ? 'classic' : 'ranked';
+      render();
+    } else if (action === 'vs-set-cat') {
+      FX.play('tap');
+      ui.vsCat = el.dataset.val || 'ALL';
+      render();
+    } else if (action === 'vs-random-start') {
+      startRandomVsMatch(ui.vsMode || 'ranked', ui.vsCat || 'ALL');
+    } else if (action === 'vs-random-rematch') {
+      const prevMode = (ui.game && ui.game.mode) || ui.vsMode || 'ranked';
+      const prevCat = (ui.game && ui.game.cat) || ui.vsCat || 'ALL';
+      startRandomVsMatch(prevMode, prevCat);
+    } else if (action === 'vs-match-now') {
+      engageAiRivalNow();
+    } else if (action === 'vs-create') {
+      hostVsOnlineGame(el.dataset.cat || ui.vsCat || 'ALL', ui.vsMode || 'ranked');
+    } else if (action === 'vs-join') {
+      const code = ((document.getElementById('vs-join-code-in') || {}).value || '').trim();
+      if (!code) { ui.vsErr = 'Masukkan kode room (misal VS-84K2)!'; FX.play('wrong'); render(); return; }
+      joinVsOnlineGame(code);
+    } else if (action === 'ans-vsonline') {
+      answerVsOnlineQ(Number(el.dataset.idx));
+    } else if (action === 'vs-copy-room') {
+      const g = ui.game;
+      if (g && g.roomCode && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(g.roomCode).then(() => showToast(`📋 Kode Room ${g.roomCode} disalin!`));
+      }
+    } else if (action === 'vs-share-wa') {
+      const g = ui.game;
+      const prof = Storage.getActiveProfile();
+      if (!g || !g.roomCode) return;
+      const txt = `⚔️ TANTANGAN VS ONLINE 1v1 LIVE!\n${prof.name} menantangmu duel SKD CPNS 2026 sekarang!\n\n🔑 Kode Room: *${g.roomCode}*\nBuka https://heruabilerdo21.github.io/cpns-master/ → ⚔️ VS Online → Gabung Room → masukkan *${g.roomCode}*!`;
+      window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
     } else if (action === 'open-daily') {
       FX.play('tap');
       ui.modal = 'daily';
@@ -6532,11 +10744,132 @@
       FX.play('tap');
       showToast('⏹️ Pemutar YouTube dihentikan.');
     } else if (action === 'open-profile') {
+      FX.play('tap');
       ui.modal = 'profile';
+      ui.profileView = 'menu';
       render();
+    } else if (action === 'profile-view') {
+      FX.play('tap');
+      if (ui.profileView === 'saran') {
+        const ta = document.getElementById('saran-message-input');
+        if (ta) ui.saranDraft = ta.value;
+      }
+      ui.profileView = el.dataset.view || 'menu';
+      render();
+    } else if (action === 'set-graphics') {
+      FX.play('tap');
+      const v = el.dataset.val || 'medium';
+      saveAppPrefs({ graphics: v, reduceMotion: v === 'low' });
+      const msg = v === 'high'
+        ? '✨ Grafik HIGH aktif — Animasi & transisi Ultra Smooth 60fps!'
+        : v === 'low'
+        ? '🟢 Grafik LOW aktif — Super ringan & hemat baterai!'
+        : '🟡 Grafik MEDIUM aktif — Tampilan standar seimbang.';
+      showToast(msg);
+    } else if (action === 'save-prof-basic') {
+      const nEl = document.getElementById('edit-prof-name');
+      const tEl = document.getElementById('edit-prof-target');
+      const newName = ((nEl && nEl.value) || '').trim();
+      const newTarget = ((tEl && tEl.value) || '').trim();
+      if (!newName) {
+        FX.play('wrong');
+        showToast('Nama tampilan tidak boleh kosong!');
+        return;
+      }
+      Storage.mutateActiveProfile(p => {
+        p.name = newName.slice(0, 40);
+        if (newTarget) p.target = newTarget.slice(0, 50);
+      });
+      FX.play('correct');
+      showToast('✅ Nama & target profil diperbarui!');
+    } else if (action === 'remove-prof-photo') {
+      Storage.mutateActiveProfile(p => { delete p.photoData; });
+      FX.play('tap');
+      showToast('🎨 Foto profil dihapus — kembali ke Karakter 2D.');
+    } else if (action === 'toggle-privacy') {
+      const k = el.dataset.key;
+      if (!k) return;
+      FX.play('tap');
+      let nextVal = true;
+      Storage.mutateActiveProfile(p => {
+        const cur = getProfilePrivacy(p);
+        nextVal = !cur[k];
+        p.privacy = Object.assign(cur, { [k]: nextVal });
+      });
+      showToast(nextVal ? '🔒 Pengaturan privasi diaktifkan' : '🔓 Pengaturan privasi dimatikan');
+    } else if (action === 'set-font-scale') {
+      FX.play('tap');
+      const v = el.dataset.val || 'md';
+      saveAppPrefs({ fontScale: v });
+      const lbl = v === 'xl' ? 'Jumbo' : v === 'lg' ? 'Besar' : 'Normal';
+      showToast(`🔤 Ukuran teks diubah ke ${lbl}`);
+    } else if (action === 'toggle-haptic') {
+      const cur = loadAppPrefs();
+      const next = saveAppPrefs({ haptic: !cur.haptic });
+      if (next.haptic && navigator.vibrate) navigator.vibrate(25);
+      showToast(next.haptic ? '📳 Getaran Haptic HP aktif' : '📴 Getaran Haptic HP dimatikan');
+    } else if (action === 'toggle-reduce-motion') {
+      const cur = loadAppPrefs();
+      const next = saveAppPrefs({ reduceMotion: !cur.reduceMotion });
+      showToast(next.reduceMotion ? '⚡ Mode Hemat Baterai aktif (animasi ringan)' : '✨ Animasi penuh aktif kembali');
+    } else if (action === 'refresh-app-cache') {
+      FX.play('tap');
+      if ('caches' in window) {
+        caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))).finally(() => {
+          showToast('🔄 Cache dibersihkan! Memuat versi terbaru...');
+          setTimeout(() => window.location.reload(), 650);
+        });
+      } else {
+        window.location.reload();
+      }
+    } else if (action === 'open-bookmarks-practice') {
+      FX.play('tap');
+      const prof = Storage.getActiveProfile();
+      if (!(prof.bookmarks || []).length) {
+        showToast('⭐ Belum ada soal disimpan. Klik tombol ⭐ saat latihan soal!');
+        return;
+      }
+      ui.modal = null;
+      ui.tab = 'learn';
+      ui.learnSub = 'practice';
+      ui.practiceConfig.category = 'BOOKMARK';
+      ui.animateNext = true;
+      render(true);
+    } else if (action === 'set-saran-cat') {
+      FX.play('tap');
+      const ta = document.getElementById('saran-message-input');
+      if (ta) ui.saranDraft = ta.value;
+      ui.saranCat = el.dataset.val || '💡 Ide Fitur Baru';
+      render();
+    } else if (action === 'send-saran-ig' || action === 'copy-saran-text') {
+      const ta = document.getElementById('saran-message-input');
+      const rawMsg = ((ta && ta.value) || ui.saranDraft || '').trim();
+      if (!rawMsg) {
+        FX.play('wrong');
+        showToast('Tulis pesan saran / laporanmu dulu ya!');
+        return;
+      }
+      ui.saranDraft = rawMsg;
+      const prof = Storage.getActiveProfile();
+      const formatted = `[CPNS Master 2026 • ${ui.saranCat}]\nDari: ${prof.name} (${Cloud && Cloud.isOnline() ? 'Online' : 'Offline'})\nPesan:\n${rawMsg}`;
+      const openIg = () => {
+        if (action === 'send-saran-ig') {
+          window.open('https://instagram.com/heruabilerd', '_blank', 'noopener,noreferrer');
+          showToast('📋 Pesan disalin! Tinggal Tempel (Paste) di DM IG @heruabilerd.');
+        } else {
+          showToast('📋 Format saran berhasil disalin!');
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(formatted).then(openIg).catch(openIg);
+      } else {
+        prompt('Salin pesan saran ini:', formatted);
+        if (action === 'send-saran-ig') window.open('https://instagram.com/heruabilerd', '_blank', 'noopener,noreferrer');
+      }
     } else if (action === 'open-about') {
       FX.play('tap');
-      ui.modal = 'about';
+      ui.modal = 'profile';
+      ui.profileView = 'about';
       render();
     } else if (action === 'open-cloud') {
       FX.play('tap');
@@ -7304,6 +11637,42 @@
       else { FX.play('correct'); showToast(`📂 ${res.added} lagu ditambahkan & langsung diputar di dalam web!`); }
       return;
     }
+    if (e.target && e.target.id === 'profile-photo-input' && e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      if (!file.type || !file.type.startsWith('image/')) {
+        FX.play('wrong');
+        showToast('Pilih file gambar (JPG / PNG / WebP) ya!');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const size = 160;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = Math.floor((img.width - minSide) / 2);
+            const sy = Math.floor((img.height - minSide) / 2);
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+            Storage.mutateActiveProfile(p => { p.photoData = dataUrl; });
+            FX.play('levelup');
+            showToast('📸 Foto profil berhasil diupload & tersimpan!');
+          } catch (err) {
+            FX.play('wrong');
+            showToast('Gagal memproses foto. Coba gambar lain.');
+          }
+        };
+        img.onerror = () => { FX.play('wrong'); showToast('File gambar tidak bisa dibaca.'); };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
     if (e.target && e.target.id === 'import-json-input' && e.target.files[0]) {
       const reader = new FileReader();
       reader.onload = () => {
@@ -7319,7 +11688,101 @@
     }
   });
 
+  // Top-Down Basecamp & Isometric Town Touch/Mouse Tap-to-Walk & D-Pad Hold Controls
+  document.addEventListener('pointerdown', (e) => {
+    if (ui.modal === 'town') {
+      const tPad = e.target.closest('[data-town-dir]');
+      if (tPad) { e.preventDefault(); townWalk.padDir = tPad.dataset.townDir; return; }
+      if (e.target.closest('[data-action]')) return;
+      const tvp = e.target.closest('#town-viewport');
+      const tw = document.getElementById('town-world-layer');
+      if (tvp && tw && Town) {
+        const rect = tw.getBoundingClientRect();
+        const wx = Math.max(Town.TOWN_WORLD.minX, Math.min(Town.TOWN_WORLD.maxX, e.clientX - rect.left));
+        const wy = Math.max(Town.TOWN_WORLD.minY, Math.min(Town.TOWN_WORLD.maxY, e.clientY - rect.top));
+        townWalk.targetX = wx;
+        townWalk.targetY = wy;
+        const tm = document.getElementById('town-tap-marker');
+        if (tm) { tm.style.left = `${wx}px`; tm.style.top = `${wy}px`; tm.style.display = 'block'; }
+      }
+      return;
+    }
+    if (ui.modal !== 'basecamp') return;
+    const padBtn = e.target.closest('[data-bc-dir]');
+    if (padBtn) {
+      e.preventDefault();
+      bcWalk.padDir = padBtn.dataset.bcDir;
+      return;
+    }
+    if (e.target.closest('[data-action]')) return;
+    const vp = e.target.closest('#bc-viewport');
+    const worldEl = document.getElementById('bc-world-layer');
+    if (vp && worldEl && Expansion) {
+      const rect = worldEl.getBoundingClientRect();
+      const wx = Math.max(Expansion.BASECAMP_WORLD.minX, Math.min(Expansion.BASECAMP_WORLD.maxX, e.clientX - rect.left));
+      const wy = Math.max(Expansion.BASECAMP_WORLD.minY, Math.min(Expansion.BASECAMP_WORLD.maxY, e.clientY - rect.top));
+      bcWalk.targetX = wx;
+      bcWalk.targetY = wy;
+      const tm = document.getElementById('bc-tap-marker');
+      if (tm) {
+        tm.style.left = `${wx}px`;
+        tm.style.top = `${wy}px`;
+        tm.style.display = 'block';
+      }
+    }
+  });
+  document.addEventListener('pointerup', () => { bcWalk.padDir = null; townWalk.padDir = null; });
+  document.addEventListener('pointercancel', () => { bcWalk.padDir = null; townWalk.padDir = null; });
+  document.addEventListener('keyup', (e) => {
+    if (bcWalk.keys[e.code]) delete bcWalk.keys[e.code];
+    if (townWalk.keys[e.code]) delete townWalk.keys[e.code];
+  });
+
   document.addEventListener('keydown', (e) => {
+    if (ui.modal === 'town') {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement && document.activeElement.tagName)) {
+        if (e.key === 'Enter' && document.activeElement.id === 'town-chat-input') {
+          const b = document.querySelector('[data-action="town-chat-send"]');
+          if (b) b.click();
+        }
+        return;
+      }
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+        e.preventDefault();
+        townWalk.keys[e.code] = true;
+        return;
+      }
+      if (e.code === 'KeyE' && townWalk.nearSpot) {
+        const btn = document.getElementById('town-interact-btn');
+        if (btn) btn.click();
+        return;
+      }
+      if (e.code === 'Escape') {
+        stopTownLoop();
+        ui.modal = null; ui.townShopOpen = false; ui.townChatOpen = false;
+        render();
+        return;
+      }
+    }
+    if (ui.modal === 'basecamp') {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+        e.preventDefault();
+        bcWalk.keys[e.code] = true;
+        return;
+      }
+      if (e.code === 'KeyE' && bcWalk.nearSpot) {
+        const btn = document.getElementById('bc-interact-btn');
+        if (btn) btn.click();
+        return;
+      }
+      if (e.code === 'Escape') {
+        stopBasecampLoop();
+        ui.modal = null;
+        ui.basecampShopOpen = false;
+        render();
+        return;
+      }
+    }
     if (ui.game && ui.game.type === 'fishing' && ui.game.phase === 'timing' && !ui.game.timingLocked && (e.code === 'Space' || e.key === 'Enter')) {
       e.preventDefault();
       lockFishingTiming();
@@ -7374,6 +11837,34 @@
     splash.addEventListener('click', dismiss);
     setTimeout(dismiss, 1800);
   })();
+
+  // Handle Google OAuth return redirect (#access_token=...) automatically!
+  if (Cloud && Cloud.handleOAuthCallback) {
+    Cloud.handleOAuthCallback().then(async (sess) => {
+      if (!sess) return;
+      const pulled = await Cloud.pullAccountFromCloud();
+      if (pulled && pulled.ok && pulled.profile) {
+        const st = Storage.loadState();
+        const loaded = pulled.profile;
+        loaded.accountUserId = sess.userId;
+        loaded.friendCode = sess.friendCode;
+        const idx = st.profiles.findIndex(x => x.accountUserId === sess.userId || x.id === loaded.id);
+        if (idx >= 0) st.profiles[idx] = loaded;
+        else st.profiles.push(loaded);
+        st.activeProfileId = loaded.id;
+        Storage.saveState(st);
+      } else {
+        Storage.mutateActiveProfile(pr => {
+          pr.accountUserId = sess.userId;
+          pr.friendCode = sess.friendCode;
+        });
+        await Cloud.saveAccountToCloud(Storage.getActiveProfile());
+      }
+      FX.play('levelup');
+      showToast(`🔵 Login Google berhasil (${sess.email || sess.username})! Data aman di Cloud.`);
+      render(true);
+    }).catch(() => {});
+  }
 
   // Initial render (guarded so any unexpected error cannot freeze startup)
   try {
