@@ -1,4 +1,5 @@
 import base64
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -11,13 +12,22 @@ JS_FILES = [
     ROOT / "src/data/twk.js",
     ROOT / "src/data/tiu.js",
     ROOT / "src/data/tkp.js",
+    ROOT / "src/data/questions_extra.js",
+    ROOT / "src/data/questions_extra2.js",
+    ROOT / "src/data/questions_tiered.js",
     ROOT / "src/data/fasttips.js",
     ROOT / "src/data/materials.js",
     ROOT / "src/js/storage.js",
+    ROOT / "src/js/cloud.js",
     ROOT / "src/js/visuals.js",
+    ROOT / "src/js/avatar.js",
+    ROOT / "src/js/rpg_extras.js",
     ROOT / "src/js/fx.js",
+    ROOT / "src/js/ytplayer.js",
     ROOT / "src/js/scratchpad.js",
     ROOT / "src/js/minigames.js",
+    ROOT / "src/js/expansion.js",
+    ROOT / "src/js/town.js",
     ROOT / "src/js/app.js",
 ]
 
@@ -31,6 +41,17 @@ icon_b64 = ""
 icon_path = ROOT / "icons/icon-192.png"
 if icon_path.exists():
     icon_b64 = "data:image/png;base64," + base64.b64encode(icon_path.read_bytes()).decode("ascii")
+
+# Inline 3D Isometric Town & Basecamp assets for standalone Offline HTML!
+offline_assets = {}
+assets_dir = ROOT / "src/assets"
+if assets_dir.exists():
+    for fp in sorted(assets_dir.iterdir()):
+        if fp.is_file() and fp.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+            mime = "image/jpeg" if fp.suffix.lower() in (".jpg", ".jpeg") else ("image/png" if fp.suffix.lower() == ".png" else "image/webp")
+            rel = "src/assets/" + fp.name
+            offline_assets[rel] = f"data:{mime};base64," + base64.b64encode(fp.read_bytes()).decode("ascii")
+offline_assets_js = "window.CPNS_OFFLINE_ASSETS = " + json.dumps(offline_assets) + ";"
 
 html = f"""<!DOCTYPE html>
 <html lang="id">
@@ -83,6 +104,7 @@ html = f"""<!DOCTYPE html>
   <div id="app" class="app-shell"></div>
 
   <script>
+{offline_assets_js}
 {js_bundle}
   </script>
 </body>
